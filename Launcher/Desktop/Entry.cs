@@ -37,8 +37,7 @@ internal static class Entry {
                 return 0;
             }
             if(mode=="--shortcut"&&Files.IsHost) {
-                Files.Shortcut("H1Z1 Classic - Play Solo",Files.Exe,"--play",Files.Exe);
-                Files.Shortcut("Z1 Survival Launcher",Files.Exe,"",Files.Exe);
+                LauncherShortcut.Install(Files.Exe);
                 return 0;
             }
             if(service&&mode is not ("--render-test" or "--launch" or "--apply-update"))throw new InvalidOperationException("Unavailable command.");
@@ -62,8 +61,22 @@ internal static class Entry {
                 return app.Run(new FinishUpdate(args[1],pid));
             }
             if(service)throw new InvalidOperationException("Unavailable command in this installation.");
-            using var session=Files.IsHost&&mode!="--setup"?UpdateInstall.Session(Files.Root):null;
-            Window window=Files.IsHost&&mode!="--setup"?new Dashboard(mode=="--play"):new InstallWindow();
+            if(!Files.IsHost||mode=="--setup")return app.Run(new InstallWindow());
+            // --play survives only as a compatibility alias for old links.
+            using var instance=LauncherInstance.Acquire(Files.Exe);
+            if(instance==null)return 0;
+            using var session=UpdateInstall.Session(Files.Root);
+            var window=new Dashboard();
+            if(LauncherShortcut.Migrate() is string warning)window.ShortcutNotice(warning);
+            window.Loaded+=(_,_)=>instance.Listen(()=>{
+                if(window.Dispatcher.HasShutdownStarted)return;
+                _=window.Dispatcher.InvokeAsync(()=>{
+                    if(!window.IsVisible)return;
+                    if(window.WindowState==WindowState.Minimized)window.WindowState=WindowState.Normal;
+                    var front=window.OwnedWindows.OfType<Window>().LastOrDefault(w=>w.IsVisible)??window;
+                    front.Activate();
+                });
+            });
             return app.Run(window);
         }catch(Exception ex){
             try{
@@ -126,7 +139,7 @@ internal static class Entry {
     static void Preview(){
         var files=Path.Combine(Files.Root,"State","Build");
         Directory.CreateDirectory(files);
-        new Dashboard().Preview(Path.Combine(files,"dashboard.png"));
+        new Dashboard().CheckNavigation(files);
         var host=new Dashboard();host.ExampleHost();host.Preview(Path.Combine(files,"host.png"));
         var forwarded=new Dashboard();forwarded.ExampleHost(true);forwarded.Preview(Path.Combine(files,"internet.png"));
         new HostPasswordWindow(false).Preview(Path.Combine(files,"set-password.png"));

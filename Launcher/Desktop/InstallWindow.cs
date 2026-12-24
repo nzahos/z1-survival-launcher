@@ -75,9 +75,8 @@ internal sealed class InstallWindow:Shell {
             var report=new Progress<(double value,string text)>(v=>{if(!finished){bar.Value=v.value;Note(status,v.text);}});
             await Task.Run(()=>Depot.Install(depot,folder,report,cancel.Token));
             finished=true;bar.Value=100;dest.Text=folder;
-            Files.Shortcut("Z1 Survival Launcher",installed,"",installed);
-            Files.Shortcut("H1Z1 Classic - Play Solo",installed,"--play",installed);
-            Note(status,"Installed and verified. Launch H1Z1 and pick single player or a server inside the game.");
+            LauncherShortcut.Install(installed);
+            Note(status,"Installed and verified. Open Z1 Survival Launcher and choose Launch Game or Host Server.");
         } catch(OperationCanceledException){installing=false;Close();}
           catch(Exception e){Note(status,e.Message,true);}
         finally{installing=false;form.IsEnabled=!finished;action.IsEnabled=true;action.Content=finished?"Open Z1 Survival Launcher":"Install H1Z1";}

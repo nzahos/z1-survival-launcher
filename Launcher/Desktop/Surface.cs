@@ -89,7 +89,8 @@ internal sealed class Ridge:FrameworkElement {
         var sky=new LinearGradientBrush(C("#32484F"),C("#F4AE66"),90);
         sky.GradientStops.Add(new GradientStop(C("#A78470"),.49));
         dc.DrawRectangle(sky,null,new Rect(0,0,800,150));
-        dc.DrawEllipse(B("#FFD48A"),null,new Point(w>845?472:625,71),36,36);
+        double radius=36*Math.Min(w/800,h/150);
+        dc.DrawEllipse(B("#FFD48A"),null,new Point(w>845?472:625,71),radius*800/w,radius*150/h);
         var rand=new Random(63);
         void Shape(IEnumerable<Point> pts,Brush color){
             var g=new StreamGeometry();using(var c=g.Open()){

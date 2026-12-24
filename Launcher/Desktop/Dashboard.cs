@@ -27,18 +27,24 @@ internal sealed class Dashboard:Shell {
     Process? controller;
     bool busy,playing,done;
     HostState? info;
-    readonly bool autoStart;
+    const int HomeWidth=682,HomeHeight=354,HostWidth=936,HostHeight=811;
+    const string HomeHint="Choose your world in the H1Z1 main menu.";
+    readonly StackPanel homePage,hostPage,maintenance;
+    readonly Button launchGame,hostServer,back,more;
+    readonly TextBlock homeStatus=Text(HomeHint,14,Muted),homeVersion=Text("",12.5,Muted);
+    readonly TextBlock launchLabel=Text("Launch Game",19,Ink,true),hostLabel=Text("Host Server",19,TextColor,true);
+    bool hostingPage,hostSettingsLoaded;
+    string? serverHint;
     string Storage=>saves.SelectedIndex switch{1=>"solo",2=>"lab",_=>"coop"};
     string StorageDir=>Files.Base(Storage);
     string Dir=>Files.State(mode);
 
     string Backups=>Path.Combine(StorageDir,"Backups");
     string Config=>Path.Combine(StorageDir,"Server","Config","solo.yaml");
-    public Dashboard(bool playOnOpen=false):base(936,811){
-        autoStart=playOnOpen;
+    public Dashboard():base(HomeWidth,HomeHeight){
         Title="Z1 Survival Launcher";
         var hero=Hero("H1Z1     /     December 22, 2016",123,"Z1 SURVIVAL","L A U N C H E R");
-        start=ButtonOf("Start host",()=>Run("start"));
+        start=ButtonOf("Start Hosting",()=>Run("start"));
         start.Foreground=Green;start.BorderBrush=Paint("#40665F");
         stop=ButtonOf("Stop host",()=>Run("stop"));
         restart=ButtonOf("Restart",()=>Run("restart"));
@@ -48,7 +54,20 @@ internal sealed class Dashboard:Shell {
         config=ButtonOf("Configuration",()=>Try(()=>Files.Open(Path.Combine(Environment.SystemDirectory,"notepad.exe"),Config)));
         var logs=ButtonOf("View logs",()=>Try(()=>{var dir=Path.Combine(StorageDir,"Logs");Directory.CreateDirectory(dir);Files.Open(dir);}));
         var graphics=ButtonOf("Graphics",()=>Try(()=>new GraphicsWindow{Owner=this}.ShowDialog()));
-        play=ButtonOf("LAUNCH H1Z1",()=>_=Launch(),true);
+        launchGame=HomeAction("LaunchGame",launchLabel,"M2 0 L20 11 L2 22 Z",()=>_=Launch(),true);
+        hostServer=HomeAction("HostServer",hostLabel,
+            "F0 M1 1 H23 V10 H1 Z M4 4 H7 V7 H4 Z M10 4 H20 V7 H10 Z M1 14 H23 V23 H1 Z M4 17 H7 V20 H4 Z M10 17 H20 V20 H10 Z",
+            OpenHosting,false);
+        launchGame.ToolTip="Open the H1Z1 main menu";
+        hostServer.ToolTip="Set up your server or manage a running host";
+        var choices=Pair(Gap(launchGame,r:7),Gap(hostServer,l:7));
+        choices.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);
+        homeStatus.MaxHeight=44;homeStatus.TextTrimming=TextTrimming.CharacterEllipsis;
+        homeStatus.VerticalAlignment=homeVersion.VerticalAlignment=VerticalAlignment.Center;
+        var homeFoot=Pair(Gap(homeStatus,r:8),homeVersion);
+        homePage=Stack(Hero("H1Z1     /     December 22, 2016",169,"Z1 SURVIVAL","L A U N C H E R"),
+            Gap(Stack(choices,Gap(homeFoot,16)),20,0,23,23));
+        play=ButtonOf("Launch Game",()=>_=Launch(),true);
         play.FontSize=17;play.Height=51;play.Width=227;
         play.VerticalAlignment=VerticalAlignment.Center;play.HorizontalAlignment=HorizontalAlignment.Right;
         hero.Children.Add(Gap(play,r:24));
@@ -56,20 +75,12 @@ internal sealed class Dashboard:Shell {
         copy=ButtonOf("Copy IP",CopyIp);
         password=ButtonOf("Set password",ChangePassword);
         ToolTipService.SetShowOnDisabled(password,true);
-        ReadAccess();
         saveLimit=ButtonOf("Apply",()=>Try(()=>StoreLimit(true)));
-        if(File.Exists(HostOptions.Settings)){
-            var preferences=Files.Read<HostOptions>(HostOptions.Settings);
-            if(preferences is { MaxPlayers:>=0 })maxPlayers=preferences.MaxPlayers;
-            else hasSettingsError=true;
-        }
-        limit.Text=maxPlayers.ToString();
         limit.ToolTip="Total players, including you. Enter 0 or leave blank for Unlimited.";
         limit.TextChanged+=(_,_)=>ShowLimit();
         limit.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;Try(()=>StoreLimit(true));}};
         ShowLimit();
         recover=ButtonOf("Check interrupted save",()=>Run("recover"));
-        localIp=Invite.Addresses().FirstOrDefault();
         network=ButtonOf("Network setup",ChooseNetwork);
         networkMode.VerticalAlignment=VerticalAlignment.Center;
         var hostRow=Pair(Gap(networkMode,r:8),Across(network,copy),277);
@@ -82,13 +93,21 @@ internal sealed class Dashboard:Shell {
         accessLabel.VerticalAlignment=VerticalAlignment.Center;
         var accessRow=Pair(Pair(accessLabel,accessState,121,true),password,164);
         privateControls=Stack(Gap(hostRow,9,0),Gap(accessRow,8),Gap(limitRow,8,3),limitHint);
-        saves.Items.Add("Host saves");saves.Items.Add("Solo saves");saves.Items.Add("Test saves");saves.SelectedIndex=0;
+        saves.Items.Add("Host backups");saves.Items.Add("Solo backups");
+        if(UpdateInstall.Development(Files.Root))saves.Items.Add("Test backups");
+        saves.SelectedIndex=0;
+        saves.ToolTip="This chooses files for maintenance only. Select your world in H1Z1.";
         saves.SelectionChanged+=(_,_)=>Update();
         var top=Pair(head,Gap(signal,8));
         var view=Card(Stack(top,Gap(counts,2,6),description,privateControls,
             Gap(Across(start,stop,restart),12)),15);
         saves.HorizontalAlignment=HorizontalAlignment.Left;
-        var actions=Stack(view,Gap(Pair(saves,Gap(backupLabel,8)),14,8),Across(backup,restore),Gap(Across(config,logs,graphics),8),Gap(recover,8));
+        more=ButtonOf("Backups and maintenance",ToggleMaintenance);
+        more.MinHeight=30;more.Height=30;more.FontSize=12.5;more.Padding=new(8,3,8,3);
+        maintenance=Stack(Gap(Pair(saves,Gap(backupLabel,6)),8,6),Across(backup,restore),Gap(Across(config,logs,graphics),6));
+        maintenance.Visibility=Visibility.Collapsed;
+        recover.MinHeight=30;recover.Height=30;recover.FontSize=12.5;recover.Padding=new(10,3,10,3);
+        var actions=Stack(view,Gap(Pair(more,Gap(recover,l:6)),9),maintenance);
         var counter=Pair(Stack(LabelOf("Players in world"),online),Stack(LabelOf("Uptime"),Gap(uptime,5)),121);
         var log=Pair(logTitle,Gap(lastSave));
         events.BorderThickness=new(0);events.FontSize=12.5;events.IsHitTestVisible=true;
@@ -104,17 +123,132 @@ internal sealed class Dashboard:Shell {
         version=ButtonOf("",()=>_=Updates());version.FontSize=12.5;version.MinHeight=29;version.Height=30;
         version.Padding=new Thickness(11,2,11,3);
         RefreshVersion();
-        var hint=Text("Choose Single player or a server in H1Z1. Use Add Server to enter a friend’s IP.",14,Muted);
-        hint.VerticalAlignment=VerticalAlignment.Center;
-        var help=Pair(hint,version);
-        SetBody(Stack(hero,Gap(Stack(help,Gap(body,9),Gap(Card(status,10),12)),9,6,22,22)));
+        back=ButtonOf("‹   Back",ShowHome);back.MinHeight=30;back.Height=30;back.Width=90;back.Padding=new(8,3,8,3);
+        back.HorizontalAlignment=HorizontalAlignment.Left;
+        var help=Pair(back,version);
+        hostPage=Stack(hero,Gap(Stack(help,Gap(body,9),Gap(Card(status,10),12)),9,6,22,22));
+        Present(false);
         SetNetwork(null);
-        Note(status,"Solo play needs no hosting. Anyone who joins your server can use /admin. Use a password for a private game.");
+        Note(status,"Set a password before starting a private server. Anyone who joins can use /admin.");
+        PreviewKeyDown+=(_,e)=>{
+            if(hostingPage&&e.Key==System.Windows.Input.Key.Escape&&!saves.IsDropDownOpen){
+                e.Handled=true;ShowHome();
+            }
+        };
         timer=Clock(530,Update);
         Loaded+=(_,_)=>_=OpenDashboard();
         Closing+=(_,e)=>{if(playing||busy){e.Cancel=true;WindowState=WindowState.Minimized;}};
         Closed+=(_,_)=>{leaving=true;timer.Stop();controller?.Dispose();};
         Update();
+    }
+    static Button HomeAction(string name,TextBlock label,string icon,Action action,bool primary){
+        var button=ButtonOf("",action,primary);
+        button.Name=name;button.Height=62;
+        var mark=new System.Windows.Shapes.Path{Data=Geometry.Parse(icon),Fill=primary?Ink:Green,
+            Stretch=Stretch.Uniform,Height=21,Width=22,VerticalAlignment=VerticalAlignment.Center};
+        var content=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        content.Children.Add(mark);content.Children.Add(Gap(label,l:12));
+        button.Content=content;
+        System.Windows.Automation.AutomationProperties.SetName(button,label.Text);
+        return button;
+    }
+    void LaunchMessage(string text,bool error=false){
+        Note(homeStatus,text,error);Note(status,text,error);
+    }
+    internal void ShortcutNotice(string warning)=>Note(homeStatus,warning,true);
+
+    // Both paths stay in this dashboard. The expansion stays centered on
+    // the current monitor even after a player moved the smaller window.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct MonitorInfo{
+        public int Size,Left,Top,Right,Bottom,WorkLeft,WorkTop,WorkRight,WorkBottom,Flags;
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr MonitorFromWindow(IntPtr window,int flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool GetMonitorInfoW(IntPtr monitor,ref MonitorInfo info);
+    void Present(bool host){
+        bool place=IsVisible&&WindowState==WindowState.Normal;
+        var work=SystemParameters.WorkArea;
+        double x=Left+ActualWidth/2,y=Top+ActualHeight/2;
+        if(place){
+            var handle=new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            var area=new MonitorInfo{Size=System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>()};
+            if(GetMonitorInfoW(MonitorFromWindow(handle,2),ref area)){
+                var dpi=VisualTreeHelper.GetDpi(this);
+                work=new Rect(area.WorkLeft/dpi.DpiScaleX,area.WorkTop/dpi.DpiScaleY,
+                    (area.WorkRight-area.WorkLeft)/dpi.DpiScaleX,(area.WorkBottom-area.WorkTop)/dpi.DpiScaleY);
+            }
+        }
+        hostingPage=host;
+        var page=host?hostPage:homePage;
+        double width=host?HostWidth:HomeWidth,height=host?HostHeight:HomeHeight;
+        double scale=Math.Min(1,Math.Min((work.Width-28)/(width-16),(work.Height-54)/(height-39)));
+        page.LayoutTransform=scale<1?new ScaleTransform(scale,scale):Transform.Identity;
+        MinWidth=MinHeight=0;
+        Width=MinWidth=Math.Ceiling((width-16)*scale)+16;
+        Height=MinHeight=Math.Ceiling((height-39)*scale)+39;
+        Content=page;
+        if(place){
+            Left=Math.Clamp(x-Width/2,work.Left,Math.Max(work.Left,work.Right-Width));
+            Top=Math.Clamp(y-Height/2,work.Top,Math.Max(work.Top,work.Bottom-Height));
+        }
+    }
+    void OpenHosting(){
+        if(hostingPage||busy||checkingPlay||leaving)return;
+        // Local play does not need a LAN adapter, host credentials or
+        // any backup enumeration. Load those only in the hosting flow.
+        if(!hostSettingsLoaded){
+            if(File.Exists(HostOptions.Settings)){
+                var preferences=Files.Read<HostOptions>(HostOptions.Settings);
+                if(preferences is {MaxPlayers:>=0})maxPlayers=preferences.MaxPlayers;
+                else hasSettingsError=true;
+            }
+            limit.Text=maxPlayers.ToString();
+            hostSettingsLoaded=true;
+        }
+        ReadAccess();
+        if(localIp==null){
+            try{localIp=Invite.Addresses().FirstOrDefault();}
+            catch(System.Net.NetworkInformation.NetworkInformationException){localIp=null;}
+        }
+        Present(true);Update();
+    }
+    void ShowHome(){
+        if(!hostingPage||busy||checkingPlay||leaving)return;
+        if(maintenance.Visibility==Visibility.Visible)ToggleMaintenance();
+        Present(false);Update();
+    }
+    void ToggleMaintenance(){
+        bool show=maintenance.Visibility!=Visibility.Visible;
+        maintenance.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        more.Content=show?"Hide backup tools":"Backups and maintenance";
+        if(!show)saves.SelectedIndex=0;
+        Update();
+    }
+    internal void CheckNavigation(string files){
+        void Click(Button target)=>target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,target));
+        CheckHome();
+        Preview(Path.Combine(files,"dashboard.png"));
+        Click(hostServer);
+        if(!hostingPage||Content!=hostPage||maintenance.Visibility!=Visibility.Collapsed)
+            throw new InvalidOperationException("Host setup did not open in the dashboard.");
+        Preview(Path.Combine(files,"host-setup.png"));
+        Click(more);
+        if(maintenance.Visibility!=Visibility.Visible)throw new InvalidOperationException("Missing backup tools.");
+        Preview(Path.Combine(files,"maintenance.png"));
+        Click(back);
+        CheckHome();
+    }
+    void CheckHome(){
+        static IEnumerable<Button> Actions(DependencyObject page){
+            if(page is Button b){yield return b;yield break;}
+            foreach(var child in LogicalTreeHelper.GetChildren(page).OfType<DependencyObject>())
+                foreach(var other in Actions(child))yield return other;
+        }
+        if(hostingPage||Content!=homePage||!Actions(homePage).SequenceEqual(new[]{launchGame,hostServer})||
+           homePage.IsAncestorOf(saves)||homePage.IsAncestorOf(version)||maintenance.Visibility==Visibility.Visible)
+            throw new InvalidOperationException("Unexpected launcher home screen.");
     }
     void SetNetwork(string? outside){
         publicIp=outside;
@@ -129,11 +263,11 @@ internal sealed class Dashboard:Shell {
     void HostGuide(bool ready){
         head.Text=ready?"Your server":"Host a game";
         if(ready)description.Text=publicIp!=null?
-            "Click Copy public IP and send it privately. To play here, launch H1Z1 and choose My private server.":
-            "Click Copy LAN IP for friends on this network. Launch H1Z1 and choose My private server to play here.";
+            "Click Copy public IP and send it privately. To play here, click Launch Game and choose My private server.":
+            "Click Copy LAN IP for friends on this network. Use Launch Game and choose My private server to play here.";
         else description.Text=publicIp!=null?
-            "Forward TCP 31117 to this PC, then click Start host. Network setup shows the exact router settings.":
-            "For friends in other homes, choose Network setup → Internet via router. For this network, click Start host.";
+            "Forward TCP 31117 to this PC, then click Start Hosting. Network setup shows the exact router settings.":
+            "For friends in other homes, choose Network setup → Internet via router. For this network, click Start Hosting.";
     }
     void ChooseNetwork()=>Try(()=>{
         if(localIp is not string local)throw new IOException("Choose a local IPv4 network first.");
@@ -142,7 +276,7 @@ internal sealed class Dashboard:Shell {
         if(window.ShowDialog()!=true||locked)return;
         localIp=window.Local;
         SetNetwork(window.Result);
-        Note(status,publicIp!=null?"Internet mode selected. Set up TCP 31117 to "+localIp+" and click Start host. Consider a password.":
+        Note(status,publicIp!=null?"Internet mode selected. Set up TCP 31117 to "+localIp+" and click Start Hosting. Consider a password.":
             "LAN mode selected. This host will accept private network connections only.");
     });
     void Try(Action what){try{what();}catch(Exception ex){Note(status,ex.Message,true);}}
@@ -153,6 +287,8 @@ internal sealed class Dashboard:Shell {
     void RefreshVersion(){
         version.Content=available==null?"v"+UpdateInstall.Label+"   ·   Updates":"Update to "+available.Label;
         version.ToolTip=available==null?"Check GitHub for a newer release":"Update launcher and private server";
+        homeVersion.Text=available==null?"v"+UpdateInstall.Label:"Update available";
+        homeVersion.Foreground=available==null?Muted:Gold;
         Accent(version,available!=null);
     }
     async Task CheckVersion(bool manual=false){
@@ -190,7 +326,6 @@ internal sealed class Dashboard:Shell {
     async Task OpenDashboard(){
         Update();
         await CheckVersion();
-        if(autoStart&&play.IsEnabled&&!leaving&&IsVisible)await Launch();
     }
     async Task Launch(){
         if(busy||playing||checkingPlay||leaving)return;
@@ -202,18 +337,16 @@ internal sealed class Dashboard:Shell {
         }finally{checkingPlay=false;Update();}
         if(leaving||!IsVisible||busy||playing)return;
         playing=true;Update();
-        Note(status,"Verifying the game and opening the original main menu…");
-        bool success=false;
+        LaunchMessage("Checking the game files and opening H1Z1…");
         try{
             Files.CheckDependencies();Files.NeedSteam();
             if(Files.Running("H1Z1"))throw new IOException("H1Z1 is already open.");
-            using var session=new NativeSession((text,err)=>Note(status,text,err));
-            await session.RunMenu(()=>new GameSession("solo",session).Start());success=true;
-        }catch(Exception e){Note(status,e.Message,true);}
+            using var session=new NativeSession(LaunchMessage);
+            await session.RunMenu(()=>new GameSession("solo",session).Start());
+        }catch(Exception e){LaunchMessage(e.Message,true);}
         finally{
             playing=false;Update();
-            if(autoStart&&success&&!File.Exists(Path.Combine(Dir,"owner.json")))Close();
-            else if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
+            if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         }
     }
     string[] Snapshots(){
@@ -224,11 +357,27 @@ internal sealed class Dashboard:Shell {
 
     void Update(){
         try {
-            var owner=Files.Read<Lease>(Path.Combine(Dir,"owner.json"));
-            var v=Files.Read<HostState>(Path.Combine(Dir,"status.json"));
+            string lease=Path.Combine(Dir,"owner.json");
+            bool idle=!File.Exists(lease);
+            var owner=idle?null:Files.Read<Lease>(lease);
+            var v=idle&&!hostingPage?null:Files.Read<HostState>(Path.Combine(Dir,"status.json"));
             info=owner!=null&&v?.Id==owner.Id&&v.Pid==owner.Pid?v:null;
             bool ready=info?.State=="ready"&&Files.Now-info.Updated<12000&&!info.SaveFailed;
-            bool idle=owner==null&&!File.Exists(Path.Combine(Dir,"owner.json"));
+            if(busy)Poll();
+            version.IsEnabled=!busy&&!playing&&!checkingPlay&&lookup==null;
+            play.IsEnabled=launchGame.IsEnabled=!busy&&!playing&&!checkingPlay;
+            play.Content=launchLabel.Text=playing?"Game running":checkingPlay?"Checking…":"Launch Game";
+            hostServer.IsEnabled=back.IsEnabled=!busy&&!checkingPlay;
+            more.IsEnabled=!busy;
+            hostLabel.Text=idle?"Host Server":"Manage Server";
+            System.Windows.Automation.AutomationProperties.SetName(hostServer,hostLabel.Text);
+            var summary=idle?null:ready?"Server online     •     "+info!.InWorld+" / "+(info.Capacity==0?"∞":info.Capacity.ToString())+" players":
+                info?.State=="starting"?"Starting your server…":info?.State=="stopping"?"Saving your server…":"Check server status under Manage Server.";
+            if(serverHint!=summary){
+                if(!playing&&(summary!=null||homeStatus.Text==serverHint))Note(homeStatus,summary??HomeHint);
+                serverHint=summary;
+            }
+            if(!hostingPage)return;
             bool empty=ready&&info!.Clients==0&&info.Players==0;
             bool other=new[]{"solo","coop","lab"}.Where(m=>m!=mode).Any(m=>File.Exists(Path.Combine(Files.State(m),"owner.json")));
             bool coop=mode=="coop";
@@ -236,15 +385,11 @@ internal sealed class Dashboard:Shell {
             signal.Foreground=ready?Green:idle?Muted:Gold;
             counts.Text=ready?$"{info!.Npcs} NPCs     /     {info.Vehicles} vehicles"+(coop?"     /     "+info.Guests+" connected remotely":""):
                 other?"Another world is running. Stop it before switching.":coop?"A persistent world for you and your friends":"This computer only   /   Z1";
-            if(busy)Poll();
             bool canHost=!coop||localIp!=null;
             bool connected=ready&&coop&&info!.Guests>0;
             bool worldIdle=!busy&&!playing&&!File.Exists(Path.Combine(Files.State(Storage),"owner.json"));
             saves.IsEnabled=!busy;
             profileTitle=Storage switch {"coop"=>"Private world","lab"=>"Test world",_=>"Solo world"};
-            version.IsEnabled=!busy&&!playing&&!checkingPlay&&lookup==null;
-            play.IsEnabled=!busy&&!playing&&!checkingPlay;
-            play.Content=playing?"H1Z1 RUNNING":checkingPlay?"CHECKING…":"LAUNCH H1Z1";
             start.IsEnabled=!busy&&!playing&&idle&&!other&&canHost&&!identityError;
             stop.IsEnabled=!busy&&!playing&&empty&&!connected;
             restart.IsEnabled=stop.IsEnabled&&canHost;
@@ -257,7 +402,7 @@ internal sealed class Dashboard:Shell {
             ShowLimit();
 
             backup.IsEnabled=worldIdle&&Directory.Exists(Path.Combine(StorageDir,"World","h1emu","worlddata"));
-            var versions=Snapshots();
+            var versions=maintenance.Visibility==Visibility.Visible?Snapshots():[];
             restore.IsEnabled=worldIdle&&versions.Length>0;
             config.IsEnabled=worldIdle&&File.Exists(Config);
             var recoveryOwner=Files.Read<Lease>(Path.Combine(Files.State(Storage),"owner.json"));
@@ -378,6 +523,7 @@ internal sealed class Dashboard:Shell {
         Note(status,(data.PublicIp!=null?"Public IP":"LAN IP")+" copied. Friends choose Add Server in the H1Z1 menu.");
     });
     internal void ExampleHost(bool internet=false){
+        OpenHosting();
         passwordSet=internet;identityError=false;SetNetwork(internet?"203.0.113.27":null);password.IsEnabled=false;
 
         localIp="192.168.1.25";HostGuide(true);

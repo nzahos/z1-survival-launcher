@@ -60,6 +60,6 @@ Direct IP access, optional password checks, game menu controls, live player
 limits, guest traffic accounting, update and recovery tools, vehicle signals,
 wildlife hearing, container and crafting values, and removal of starter gifts.
 The corresponding launcher, server integration and build sources are at
-https://github.com/nzahos/z1-survival-launcher/tree/v1.5.1
+https://github.com/nzahos/z1-survival-launcher/tree/v1.5.2
 A release signature authenticates the update record. It is separate from
 a Windows Authenticode publisher certificate.

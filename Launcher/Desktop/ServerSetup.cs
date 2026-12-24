@@ -144,8 +144,8 @@ it reports and a new destination outside Steam. Click Install H1Z1.
 Do not install the current store version. Cancel any such offer.
 
 PLAY
-Open Z1 Survival Launcher and click Launch H1Z1. The Play Solo desktop shortcut
-opens the same game menu directly. Use H1Z1's own survivor and server screens.
+Open Z1 Survival Launcher and click Launch Game. Pick your world in the
+H1Z1 main menu. You do not need to host a server to play on your own.
 
 • Single player starts your persistent world on this PC. No friend or host
   needs to be online. Keep Steam signed in for the original client.
@@ -159,7 +159,7 @@ opens the same game menu directly. Use H1Z1's own survivor and server screens.
   A private host stays online until its owner clicks Stop host.
 
 HOST A PRIVATE WORLD
-Open Network setup in Z1 Survival Launcher. If several local IPs appear,
+Choose Host Server, then Network setup. If several local IPs appear,
 choose the one connected to your router.
 For a shared LAN or private VPN, keep LAN mode. No forwarding is needed.
 
@@ -175,7 +175,7 @@ ipify lookup. A lookup cannot tell whether forwarding works. If the router's
 WAN IPv4 is private or shared, ask your ISP for a public IPv4.
 Anyone who reaches an open server can join and use /admin. For friends
 only, click Set password before starting. To change it, stop the host.
-Click Start host. When Online, use Copy public IP and share it privately.
+Click Start Hosting. When Online, use Copy public IP and share it privately.
 Disable the rule when you finish.
 
 Max players includes one place for you. The default is 8. For you and three

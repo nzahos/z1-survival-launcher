@@ -83,17 +83,80 @@ internal static class Files {
             if(!File.Exists(Path.Combine(Environment.SystemDirectory,f)))throw new IOException("Windows graphics component missing ("+f+"). Check Windows Update and your graphics driver.");
         if(MissingDirectX() is string dll)throw new IOException("Missing "+dll+". See READ ME.txt for Microsoft's legacy DirectX runtime. Retry after installation.");
     }
-    internal static void Shortcut(string caption,string exe,string args,string icon) {
-        var desk=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        string file=Path.Combine(desk,caption+".lnk");
-        var shellType=Type.GetTypeFromProgID("WScript.Shell")??throw new Exception("Desktop shortcuts are unavailable on this PC.");
-        dynamic shell=Activator.CreateInstance(shellType)!;
-        dynamic link=shell.CreateShortcut(file);
-        if(File.Exists(file)&&!String.Equals((string)link.TargetPath,exe,StringComparison.OrdinalIgnoreCase))
-            throw new Exception("An unrelated shortcut already has this name. Your installation is safe. Open H1Z1 Launcher.exe from its install folder.");
-        link.TargetPath=exe;link.Arguments=args;link.WorkingDirectory=Path.GetDirectoryName(exe);
-        link.Description="H1Z1  •  Z1 Survival  •  December 2016";link.IconLocation=icon+",0";link.Save();
+}
+
+// The historical Play Solo link was an argument to this same executable.
+// Only retire a link with our original name, target, flags and metadata,
+// after re-opening and verifying the replacement. Never scan the desktop.
+internal static class LauncherShortcut {
+    internal const string Name="Z1 Survival Launcher.lnk";
+    internal const string OldName="H1Z1 Classic - Play Solo.lnk";
+    internal const string Description="H1Z1  •  Z1 Survival  •  December 2016";
+    static string Desktop=>Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    internal static void Install(string executable)=>Ensure(executable,Desktop,true);
+    internal static string? Migrate(){
+        try{Ensure(Files.Exe,Desktop,false);return null;}
+        catch(Exception){return "Could not update the old desktop shortcut. You can still use Z1 Survival Launcher.";}
     }
+    static bool Ordinary(string file)=>File.Exists(file)&&!File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint);
+    internal static void Ensure(string executable,string desktop,bool install){
+        if(!Path.IsPathFullyQualified(desktop)||!Directory.Exists(desktop)||!Path.IsPathFullyQualified(executable)||!File.Exists(executable))
+            throw new IOException("The launcher or desktop folder is unavailable.");
+        var previous=Path.Combine(desktop,OldName);
+        if(!install&&!Ordinary(previous))return;
+        string target=Path.GetFullPath(executable),root=Path.GetDirectoryName(target)!;
+        string file=Path.Combine(desktop,Name);
+        var shellType=Type.GetTypeFromProgID("WScript.Shell")??throw new IOException("Desktop shortcuts are unavailable on this PC.");
+        dynamic shell=Activator.CreateInstance(shellType)!;
+        bool Same(string value,string expected)=>string.Equals(value,expected,StringComparison.OrdinalIgnoreCase);
+        bool Matches(string path,bool legacy){
+            if(!Ordinary(path))return false;
+            dynamic saved=shell.CreateShortcut(path);
+            if(!Same((string)saved.TargetPath,target)||(string)saved.Arguments!=(legacy?"--play":""))return false;
+            return !legacy||((string)saved.Description==Description&&Same((string)saved.WorkingDirectory,root)&&
+                Same((string)saved.IconLocation,target+",0"));
+        }
+        bool old=Matches(previous,true);
+        if(!install&&!old)return;
+        if(!Path.Exists(file)){
+            dynamic link=shell.CreateShortcut(file);
+            link.TargetPath=target;link.Arguments="";link.WorkingDirectory=root;
+            link.Description=Description;link.IconLocation=target+",0";link.Save();
+        }
+        if(!Matches(file,false))
+            throw new IOException("A different shortcut uses that name. Open H1Z1 Launcher.exe from your installation folder.");
+        if(!old)return;
+        string archive=root;
+        foreach(string part in new[]{"State","RetiredShortcuts"}){
+            archive=Path.Combine(archive,part);
+            var directory=Directory.CreateDirectory(archive);
+            if(directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("The shortcut backup folder is linked. Both shortcuts were preserved.");
+        }
+        if(Matches(previous,true)&&Matches(file,false))
+            File.Move(previous,Path.Combine(archive,"Play-Solo-"+Guid.NewGuid().ToString("N")+".lnk.bak"));
+    }
+}
+
+// One dashboard per installation in this Windows session. The second click
+// only asks the first window to come forward. Server jobs and the installer
+// use separate service modes and never enter this gate.
+internal sealed class LauncherInstance:IDisposable {
+    readonly EventWaitHandle request;
+    RegisteredWaitHandle? watch;
+    LauncherInstance(EventWaitHandle signal)=>request=signal;
+    internal static LauncherInstance? Acquire(string executable){
+        var bytes=Encoding.UTF8.GetBytes(Path.GetFullPath(executable).ToUpperInvariant());
+        var name=@"Local\Z1-Survival-"+Convert.ToHexString(SHA256.HashData(bytes));
+        var signal=new EventWaitHandle(false,EventResetMode.AutoReset,name,out bool first);
+        if(first)return new LauncherInstance(signal);
+        using(signal)signal.Set();
+        return null;
+    }
+    internal void Listen(Action restore){
+        watch=ThreadPool.RegisterWaitForSingleObject(request,(_,_)=>restore(),null,Timeout.Infinite,false);
+    }
+    public void Dispose(){watch?.Unregister(null);request.Dispose();}
 }
 internal static class Depot {
     public const string Command="download_depot 295110 295111 8395659676467739522";

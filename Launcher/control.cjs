@@ -99,7 +99,7 @@ async function start() {
     if(owner&&candidate&&owner.id!==candidate.id)throw Error('The server instance changed during startup.');
     if(owner) {
       const s=readStatus(owner,false);
-      if(s?.state==='stopping')throw Error('The server is saving and stopping. Try Play Solo after it finishes.');
+      if(s?.state==='stopping')throw Error('The server is saving and stopping. Try Launch Game after it finishes.');
       if(s?.state==='ready' && Date.now()-s.updated<12000 && alive(owner.pid)&&candidate) {
         socketCheck(owner.pid,false,coop);
         return {owner,auto:!!launch};

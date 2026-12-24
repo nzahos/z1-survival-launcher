@@ -87,6 +87,6 @@ function checkClient(workingDir=working) {
   }
 }
 function checkSteam() {
-  if(!tasks('steam.exe').length)throw Error('Open Steam and sign in to the account that owns Just Survive, then choose Play Solo.');
+  if(!tasks('steam.exe').length)throw Error('Open Steam and sign in to the account that owns Just Survive, then choose Launch Game.');
 }
 module.exports={working,node,tasks,endpoints,socketCheck,checkRuntime,checkConfig,checkClient,checkSteam};
