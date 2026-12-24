@@ -62,7 +62,7 @@ function rowFor(entry){
     if(used+cost>budget){title=Array.from(title).slice(0,-1).join('')+'…';break;}
     used+=cost;title+=ch;
   }
-  const hint=!online?'Offline':entry.full?'Server full':!paired?entry.password?'F7 to enter password':'Open Servers with F7':entry.waitSeconds?'Next join in '+entry.waitSeconds+'s':!available?'Currently in use':total+(total===1?' player':' players')+' in game';
+  const hint=!online?'Offline':entry.full?'Server full':!paired?entry.password?'F7 to enter password':'Saved Servers (F7)':entry.waitSeconds?'Next join in '+entry.waitSeconds+'s':!available?'Currently in use':total+(total===1?' player':' players')+' in game';
   const pct=online&&capacity?Math.round(total*100/capacity):0;
   return {...sample,serverId:id,nameId:0,descriptionId:0,name:title+suffix,
     description:entry.name+(entry.password?'  /  Password protected':'')+'  /  '+hint,allowedAccess:available,locked:!available,serverState:online?2:0,
@@ -178,7 +178,7 @@ function configure(login,getRows,connect,onChange,onFailure=()=>{}){
       if(matches.length>1)throw Error('Select the intended server before joining this survivor.');
       const row=requested||(matches.length===1&&matches[0]);
       if(row?.waitSeconds)throw Error('The private host can accept another join in '+row.waitSeconds+'s.');
-      if(!row||!row.available)throw Error('Check this server in the main menu. Use Servers (F7) to enter a password.');
+      if(!row||!row.available)throw Error('Check this server in the main menu. Use Saved Servers (F7) to enter a password.');
       if(create&&row.avatar)throw Error('This server already has a saved survivor.');
       if(!create&&!sameGuid(row.avatar?.id,msg.characterId))throw Error('Mismatched survivor. Refresh the server list.');
       onChange(create?'Preparing survivor creation…':'Join Game requested. Contacting the selected world…');
@@ -272,7 +272,7 @@ async function main() {
       notify('Opening the private connection…');
       const ports=await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>{waits.delete(row.id);reject(Error('Guest connection timed out.'));},15000);
-        waits.set(row.id,result=>{clearTimeout(timeout);waits.delete(row.id);result?.login?resolve(result):reject(Error(result?.waitSeconds?'The next player can join in '+result.waitSeconds+'s.':'Unable to join. Check the server or enter its password in Servers (F7).'));});
+        waits.set(row.id,result=>{clearTimeout(timeout);waits.delete(row.id);result?.login?resolve(result):reject(Error(result?.waitSeconds?'The next player can join in '+result.waitSeconds+'s.':'Unable to join. Check the server or enter its password in Saved Servers (F7).'));});
         send({op:'connect',id:row.id});
       });
       routes.set(row.id,ports);

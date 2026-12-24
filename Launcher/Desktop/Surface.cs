@@ -15,14 +15,6 @@ internal class Shell:Window {
         MinWidth=w;MinHeight=h;ResizeMode=ResizeMode.CanMinimize;UseLayoutRounding=true;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
     }
-    // These are owned by the game window and do not have a separate
-    // taskbar entry or replacement splash art.
-    protected void AsMenu(){
-        Title="H1Z1";WindowStyle=WindowStyle.None;ShowInTaskbar=false;
-        WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        if(Height>100){MinWidth=Width-16;MinHeight=Height-39;Width=MinWidth;Height=MinHeight;}
-        ResizeMode=ResizeMode.NoResize;BorderBrush=Line;BorderThickness=new Thickness(1);
-    }
     protected void SetBody(FrameworkElement page){
         if(SystemParameters.WorkArea.Width<Width||SystemParameters.WorkArea.Height<Height){
             double factor=Math.Min((SystemParameters.WorkArea.Width-16)/Width,(SystemParameters.WorkArea.Height-20)/Height);
@@ -82,7 +74,7 @@ internal class Shell:Window {
         var size=WindowStyle==WindowStyle.None?new Size(Width,Height):new Size(Width-16,Height-39);
         page.Measure(size);page.Arrange(new Rect(size));page.UpdateLayout();
         var target=new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
-        var under=new DrawingVisual();using(var dc=under.RenderOpen()){dc.DrawRectangle(Ink,null,new Rect(size));}
+        var under=new DrawingVisual();using(var dc=under.RenderOpen()){dc.DrawRectangle(this is ClientMenu?Brushes.Transparent:Ink,null,new Rect(size));}
         target.Render(under);target.Render(page);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(target));using var output=File.Create(file);png.Save(output);
     }

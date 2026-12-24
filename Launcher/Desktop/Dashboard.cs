@@ -104,7 +104,7 @@ internal sealed class Dashboard:Shell {
         version=ButtonOf("",()=>_=Updates());version.FontSize=12.5;version.MinHeight=29;version.Height=30;
         version.Padding=new Thickness(11,2,11,3);
         RefreshVersion();
-        var hint=Text("Choose Single player or a server in H1Z1. Press F7 in the game to add a friend’s IP.",14,Muted);
+        var hint=Text("Choose Single player or a server in H1Z1. Use Add Server to enter a friend’s IP.",14,Muted);
         hint.VerticalAlignment=VerticalAlignment.Center;
         var help=Pair(hint,version);
         SetBody(Stack(hero,Gap(Stack(help,Gap(body,9),Gap(Card(status,10),12)),9,6,22,22)));
@@ -350,7 +350,7 @@ internal sealed class Dashboard:Shell {
         accessState.Foreground=identityError?Error:passwordSet?Green:Gold;
         password.Content=passwordSet?"Change password":"Set password";
         note.Text=identityError?"This Windows user can’t read the host identity. Hosting is disabled to protect the world.":
-            passwordSet?"Share the IP and password privately. Players use Servers (F7) in the H1Z1 main menu.":
+            passwordSet?"Share the IP and password privately. Friends choose Add Server in the H1Z1 main menu.":
             "Players can join by IP at the H1Z1 main menu. Anyone who connects can use /admin.";
     }
     void ChangePassword()=>Try(()=>{
@@ -375,7 +375,7 @@ internal sealed class Dashboard:Shell {
         var data=Files.Read<Invites>(Path.Combine(Dir,"invitations.json"));
         if(data==null||data.Server!=info?.Id)throw new IOException("Start the host first.");
         Clipboard.SetText(data.Share);
-        Note(status,(data.PublicIp!=null?"Public IP":"LAN IP")+" copied. Friends use Servers (F7) → Add server in the H1Z1 menu.");
+        Note(status,(data.PublicIp!=null?"Public IP":"LAN IP")+" copied. Friends choose Add Server in the H1Z1 menu.");
     });
     internal void ExampleHost(bool internet=false){
         passwordSet=internet;identityError=false;SetNetwork(internet?"203.0.113.27":null);password.IsEnabled=false;

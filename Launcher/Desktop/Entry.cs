@@ -133,7 +133,7 @@ internal static class Entry {
         new HostPasswordWindow(true).Preview(Path.Combine(files,"change-password.png"));
         new EnterPasswordWindow(new Bookmark("Pleasant Valley","192.168.1.21"),CancellationToken.None,
             (_,_)=>Task.CompletedTask).Preview(Path.Combine(files,"password.png"));
-        new ServerButton(()=>{}).Preview(Path.Combine(files,"server-button.png"));
+        new ServerButton(_=>{}).Preview(Path.Combine(files,"server-button.png"));
         new FriendsWindow("192.168.1.25",false,true).Preview(Path.Combine(files,"friends.png"));
         new NetworkWindow("192.168.1.25",null).Preview(Path.Combine(files,"network-lan.png"));
         new NetworkWindow("192.168.1.25","203.0.113.27").Preview(Path.Combine(files,"network.png"));

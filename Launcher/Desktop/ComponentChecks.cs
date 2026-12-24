@@ -133,8 +133,8 @@ internal static class ComponentChecks {
         Require(Invite.FriendToken(sampleHost,sampleFriend with {Access=new string('1',32)})!=restored,"Recovery failed to rotate access");
         var recovery=new Invite("127.0.0.1",sampleFriend.Slot,new string('a',64),restored);
         Require(Invite.Parse(recovery.Code)==recovery,"Friend recovery invite round trip");
-        Require(ServerButton.Position(-1920,56,1920,172,10)==(-1046,66),"Secondary-screen menu position");
-        Require(ServerButton.Position(16,16,1280,258,15)==(527,31),"Scaled game menu position");
+        Require(new MenuFrame(-1920,56,1920,1080).Actions()==new MenuFrame(-1368,942,248,96),"Secondary-screen menu position");
+        Require(new MenuFrame(16,16,1280,720).Actions()==new MenuFrame(384,607,165,64),"Scaled game menu position");
         Refuses<FormatException>(()=>ServerLock.From("   "));
         Refuses<FormatException>(()=>ServerLock.From(new string('x',129)));
         var checkValue=Convert.ToHexString(RandomNumberGenerator.GetBytes(8))+" 路";

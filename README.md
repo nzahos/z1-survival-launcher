@@ -20,12 +20,12 @@ The game is retired. Steam must still grant the owning account access to app 295
 | --- | --- |
 | Host for friends elsewhere | Open **Network setup → Internet via router**. Forward **TCP 31117** to the displayed local IP, choose **Use this setup**, then **Start host**. Send **Copy public IP** privately. [Router instructions](HOSTING.md) |
 | Host on one network | Leave **Same network** selected. Choose **Start host** and **Copy LAN IP**. |
-| Join a friend | Click **Servers** or press **F7** in the H1Z1 main menu. Use **Add server**, enter the host’s IPv4 with or without `:31117`, and save it. The name is optional. Open servers let you in directly. |
+| Join a friend | Click **Add Server** in the H1Z1 main menu. Enter the host’s IPv4 with or without `:31117` and choose **Add Server**. Manage the list under **Saved Servers (F7)**. The name is optional. Open servers let you in directly. |
 | Require a password | With your server stopped, use **Set password** in the launcher. Set it before you start hosting. **Change password** also offers **Remove password**. |
-| Join a protected server | Look for the padlock or **[PW]**. Enter the server password in the menu popup and choose **Unlock server**. On later visits open **Servers → Enter password**. Never use your Steam password. |
+| Join a protected server | Look for the padlock or **[PW]**. Enter the server password in the menu popup and choose **Unlock**. On later visits open **Saved Servers (F7) → Enter Password**. Never use your Steam password. |
 | Enter the world | Choose the server and survivor in the original list. Click **Join Game**. The host plays through **My private server**. |
 | Set a limit | Type a total under **Max players**, including the host, and click **Apply**. Clear the box or enter 0 for Unlimited. Eight is the default. Larger groups can experience lag. |
-| Recover a survivor | With the server stopped, the host uses **Players → Copy recovery code**. Only send this to the survivor’s owner. They use **Edit → Paste recovery code** under F7. |
+| Recover a survivor | With the server stopped, the host uses **Players → Copy recovery code**. Only send this to the survivor’s owner. They use **Saved Servers (F7) → Edit**, click **Paste** beside the IP and choose **Save**. |
 
 **Hosts start open to anyone who can reach them. Set a password before hosting to play privately.** Everyone starts as a regular survivor without free cosmetic crates. Anyone who joins can type `/admin` and use F8 to spawn items or change the world for everyone. Type `/admin` again to turn it off. Back up before experimenting. Never post private access codes, addresses or your installation folder.
 
@@ -34,7 +34,7 @@ The game is retired. Steam must still grant the owning account access to app 295
 - Setup uses the Windows .NET Framework for the small downloader and bundles the desktop runtime with the main application. It retrieves portable Node.js, a pinned server revision and its package dependencies automatically. It does not add a system service or change your firewall. Older DirectX components may require [Microsoft’s DirectX installer](https://www.microsoft.com/en-us/download/details.aspx?id=35).
 - The launcher checks this GitHub project for a newer release before play. Choose **Update and restart** or **Later**. Stop your worlds and close H1Z1 before updating. If the update check cannot reach GitHub, you can still use the installed version. The updater preserves saves, settings, bookmarks and Steam files.
 - The project signs the release record. The Windows executables do not carry an Authenticode certificate. Compare the original setup file with the checksum on the [release page](https://github.com/nzahos/z1-survival-launcher/releases/latest). The ZIP is an alternative to the small download. It still needs the setup connections described above.
-- Play in windowed mode so the menu controls and F8 are visible. The Servers button and password popup appear over the H1Z1 menu. The original client handles the server list, survivor selection and Join Game. On one PC, 16 simulated players shared an 8 Mbps upload with added delay, entered the world, saved and rejoined after restart. These tests do not establish an upper limit or measure connections between homes. Results on a particular router, ISP or older graphics driver can differ.
+- Play in windowed mode so the menu controls and F8 are visible. Add Server, Saved Servers and the password prompt use the installed client’s fonts and button artwork over the H1Z1 menu. The original client handles the server list, survivor selection and Join Game. On one PC, 16 simulated players shared an 8 Mbps upload with added delay, entered the world, saved and rejoined after restart. These tests do not establish an upper limit or measure connections between homes. Results on a particular router, ISP or older graphics driver can differ.
 
 ## Source and credits
 

@@ -131,26 +131,199 @@
       </ControlTemplate></Setter.Value>
     </Setter>
   </Style>
+  <!-- Only the game-owned surfaces opt in to the December menu theme. -->
+  <LinearGradientBrush x:Key="MenuGlass" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Offset="0" Color="#CC232323"/><GradientStop Offset="1" Color="#D3000000"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="MenuHeading" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Offset="0" Color="#480000"/><GradientStop Offset="1" Color="#950000"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="MenuSteel" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Offset="0" Color="#404040"/><GradientStop Offset="1" Color="#333333"/>
+  </LinearGradientBrush>
+  <!-- Fallbacks for machines with no installed client (e.g. build checks). -->
+  <LinearGradientBrush x:Key="PlateUp" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Offset="0" Color="#9A0707"/><GradientStop Offset="1" Color="#5C0000"/>
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="PlateOver" Color="#B20B0B"/>
+  <SolidColorBrush x:Key="PlateOff" Color="#333333"/>
+  <Style x:Key="MenuTip" TargetType="ToolTip">
+    <Setter Property="OverridesDefaultStyle" Value="True"/>
+    <Setter Property="Foreground" Value="White"/><Setter Property="MaxWidth" Value="440"/>
+    <Setter Property="FontFamily" Value="{DynamicResource BodyType}"/><Setter Property="FontSize" Value="15"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToolTip">
+      <Border BorderThickness="1" BorderBrush="#666666" Background="#F00A0A0A" Padding="8,4">
+        <TextBlock TextWrapping="Wrap" Text="{TemplateBinding Content}"/>
+      </Border>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuButton" TargetType="Button">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="FontFamily" Value="{DynamicResource MainType}"/>
+    <Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Height" Value="24"/><Setter Property="Padding" Value="4,0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="MenuSmall" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Border x:Name="Rim" BorderThickness="1" BorderBrush="#262626" Background="{StaticResource MenuSteel}">
+        <Border Name="Wash" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Wash" Property="Background" Value="#16FFFF00"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="#BFBFBF"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Wash" Property="Background" Value="#33FFFF00"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#888888"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuLarge" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+    <Setter Property="Height" Value="70"/><Setter Property="FontSize" Value="32"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Grid Background="Transparent">
+        <Border x:Name="Surface" Background="{DynamicResource PlateUp}"/>
+        <Border x:Name="Wash"/>
+        <Viewbox Margin="13,7" StretchDirection="DownOnly">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Viewbox>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource PlateOver}"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource PlateOver}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Wash" Property="Background" Value="#7FFF0000"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource PlateOff}"/><Setter Property="Foreground" Value="#666666"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuField" TargetType="Control">
+    <Setter Property="FontFamily" Value="{DynamicResource MainType}"/><Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="FontSize" Value="16"/><Setter Property="Height" Value="26"/>
+    <Setter Property="Padding" Value="6,0"/><Setter Property="Foreground" Value="White"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="#262626"/>
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Control">
+      <Border x:Name="Edge" Background="{TemplateBinding Background}" BorderThickness="1" BorderBrush="#101010">
+        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden"
+                      VerticalScrollBarVisibility="Hidden" Background="Transparent" BorderThickness="0"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="Background" Value="#333333"/><Setter TargetName="Edge" Property="BorderBrush" Value="#888888"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#999999"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuArrow" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False"/><Setter Property="Height" Value="16"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
+      <Grid Background="{StaticResource MenuSteel}">
+        <Path Data="M0 5 L5 0 L10 5 Z" Fill="#BFBFBF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuScroll" TargetType="ScrollBar">
+    <Setter Property="Width" Value="16"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+      <DockPanel Background="#262626">
+        <RepeatButton DockPanel.Dock="Top" Command="ScrollBar.LineUpCommand" Style="{StaticResource MenuArrow}"/>
+        <RepeatButton DockPanel.Dock="Bottom" Command="ScrollBar.LineDownCommand" Style="{StaticResource MenuArrow}" RenderTransformOrigin=".5,.5">
+          <RepeatButton.RenderTransform><RotateTransform Angle="180"/></RepeatButton.RenderTransform>
+        </RepeatButton>
+        <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+          <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource TrackPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+          <Track.Thumb>
+            <Thumb MinHeight="22" Cursor="Hand">
+              <Thumb.Template><ControlTemplate TargetType="Thumb">
+                <Border Name="Grip" BorderBrush="#555555" BorderThickness="1" Background="{StaticResource MenuSteel}"/>
+                <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#555555"/></Trigger></ControlTemplate.Triggers>
+              </ControlTemplate></Thumb.Template>
+            </Thumb>
+          </Track.Thumb>
+          <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource TrackPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+        </Track>
+      </DockPanel>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuHeader" BasedOn="{StaticResource MenuButton}" TargetType="Button">
+    <Setter Property="FontSize" Value="18"/><Setter Property="Height" Value="40"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Border Background="{StaticResource MenuHeading}" BorderBrush="#111111" BorderThickness="0,0,1,0">
+        <Grid x:Name="Light" Background="Transparent">
+          <ContentPresenter VerticalAlignment="Center" Margin="11,0,0,0"/>
+          <Path x:Name="Arrow" Fill="White" Data="M0 6 L5 0 L10 6 Z" HorizontalAlignment="Right" Margin="0,0,7,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+        </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Light" Property="Background" Value="#40FF0000"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Light" Property="Background" Value="#40FF0000"/></Trigger>
+        <Trigger Property="Tag" Value="up"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="Tag" Value="down"><Setter TargetName="Arrow" Property="Visibility" Value="Visible"/><Setter TargetName="Arrow" Property="Data" Value="M0 0 L5 6 L10 0 Z"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuList" TargetType="ListBox">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="White"/>
+    <Setter Property="FontFamily" Value="{DynamicResource MainType}"/><Setter Property="FontSize" Value="18"/>
+    <Setter Property="FontWeight" Value="Bold"/><Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
+      <ScrollViewer x:Name="PART_ScrollViewer" Focusable="False" CanContentScroll="True" Background="Transparent"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" BorderThickness="0" Padding="0">
+        <ItemsPresenter/>
+      </ScrollViewer>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuItem" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+    <Setter Property="Foreground" Value="{Binding Color}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+      <Border Background="Black" Height="40" Margin="0,0,0,1">
+        <Border Name="Selection"><ContentPresenter/></Border>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Selection" Property="Background" Value="#33FF0000"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Selection" Property="Background" Value="#4CFF0000"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="MenuCell" TargetType="Border">
+    <Setter Property="BorderBrush" Value="#111111"/><Setter Property="BorderThickness" Value="0,0,1,0"/>
+    <Setter Property="Padding" Value="11,0,5,0"/>
+  </Style>
+  <Style x:Key="MenuValue" TargetType="TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    <Setter Property="TextWrapping" Value="NoWrap"/>
+  </Style>
   <DataTemplate x:Key="ServerRow">
-    <Grid Height="42" VerticalAlignment="Center">
+    <Grid Width="800" Height="40">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/><ColumnDefinition Width="143"/>
-        <ColumnDefinition Width="118"/><ColumnDefinition Width="86"/>
+        <ColumnDefinition Width="40"/><ColumnDefinition Width="256"/><ColumnDefinition Width="170"/>
+        <ColumnDefinition Width="126"/><ColumnDefinition Width="126"/><ColumnDefinition Width="82"/>
       </Grid.ColumnDefinitions>
-      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-        <TextBlock Text="{Binding Name}" FontFamily="Segoe UI Semibold" FontSize="15" Foreground="#F3F4EF" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-        <DockPanel Margin="0,2,0,0" LastChildFill="True">
-          <Path Visibility="{Binding Lock}" Width="12" Height="14" Margin="0,1,6,0" Stretch="Uniform"
-                Stroke="{Binding DetailColor}" StrokeThickness="1.4" SnapsToDevicePixels="True"
-                Data="M 2,6 L 12,6 L 12,14 L 2,14 Z M 4,6 L 4,4 A 3,3 0 0 1 10,4 L 10,6 M 7,9 L 7,11"/>
-          <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{Binding DetailColor}" TextTrimming="CharacterEllipsis"/>
-        </DockPanel>
-      </StackPanel>
-      <TextBlock Grid.Column="1" Text="{Binding Status}" FontFamily="Segoe UI Semibold" FontSize="13" VerticalAlignment="Center" Foreground="{Binding Color}"/>
-      <Viewbox Grid.Column="2" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,8,0">
-        <TextBlock Text="{Binding Count}" FontFamily="Segoe UI Semibold" FontSize="16" VerticalAlignment="Center" Foreground="#F8F6E9"/>
-      </Viewbox>
-      <TextBlock Grid.Column="3" Text="{Binding Latency}" VerticalAlignment="Center" Foreground="#B2C2C2" FontSize="13"/>
+      <Border Style="{StaticResource MenuCell}" Padding="0" ToolTip="{Binding Access}">
+        <Path Visibility="{Binding Lock}" Fill="{Binding Color}" Width="17" Height="21" Stretch="Uniform"
+              HorizontalAlignment="Center" VerticalAlignment="Center"
+              Data="F0 M 2,9 L 2,6 A 6,6 0 0 1 14,6 L 14,9 L 16,9 L 16,20 L 0,20 L 0,9 Z M 5,9 L 11,9 L 11,6 A 3,3 0 0 0 5,6 Z M 7,15 L 7,18 L 9,18 L 9,15 A 2,2 0 1 0 7,15 Z"/>
+      </Border>
+      <Border Grid.Column="1" Style="{StaticResource MenuCell}">
+        <TextBlock Style="{StaticResource MenuValue}" Text="{Binding Name}" ToolTip="{Binding Name}"/>
+      </Border>
+      <Border Grid.Column="2" Style="{StaticResource MenuCell}">
+        <TextBlock Style="{StaticResource MenuValue}" Text="{Binding Data.Address}"/>
+      </Border>
+      <Border Grid.Column="3" Style="{StaticResource MenuCell}" ToolTip="{Binding Status}">
+        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Status}"/></Viewbox>
+      </Border>
+      <Border Grid.Column="4" Style="{StaticResource MenuCell}" ToolTip="{Binding Count}">
+        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Count}"/></Viewbox>
+      </Border>
+      <Border Grid.Column="5" Style="{StaticResource MenuCell}">
+        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Latency}"/></Viewbox>
+      </Border>
     </Grid>
   </DataTemplate>
   <DataTemplate x:Key="ToolRow">

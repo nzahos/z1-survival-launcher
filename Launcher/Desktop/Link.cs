@@ -226,7 +226,7 @@ internal sealed class Link:ITools,IDisposable {
             throw new IOException($"The next guest can join in {WaitSeconds}s.");
         }
         if(ch==0&&doc.RootElement.GetProperty("op").GetString()=="password")
-            throw new IOException("Enter this server’s password in Servers (F7).");
+            throw new IOException("Enter this server’s password in Saved Servers (F7).");
         if(ch!=0||doc.RootElement.GetProperty("op").GetString()!="ready")
             throw new IOException("Unable to join. Check the server in the game menu and make sure it has room.");
         _=Guard(Incoming);_=Guard(Heartbeat);

@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $entry=Get-Item -LiteralPath $Executable
-if($entry.VersionInfo.ProductName -ne 'Z1 Survival Launcher' -or $entry.VersionInfo.FileVersion -ne '1.5.0.0'){throw 'Unexpected launcher build'}
+if($entry.VersionInfo.ProductName -ne 'Z1 Survival Launcher' -or $entry.VersionInfo.FileVersion -ne '1.5.1.0'){throw 'Unexpected launcher build'}
 $spec=[Diagnostics.ProcessStartInfo]::new()
 $spec.FileName=$entry.FullName
 $spec.WorkingDirectory=$entry.DirectoryName

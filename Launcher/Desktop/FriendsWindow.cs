@@ -94,7 +94,7 @@ internal sealed class FriendsWindow:Shell {
             revoke.IsEnabled=restore.IsEnabled=false;names.IsEnabled=false;
             if(recovery){
                 Clipboard.SetText(new Invite(address!,chosen.Id,pin,token).Code);
-                Note(note,"Private code copied. Ask them to open F7, edit the server, click Paste recovery code and save.");
+                Note(note,"Private code copied. Ask them to use F7 → Edit → Paste beside the IP, then Save.");
             }else Note(note,"Login revoked. Set a new server password to limit new joins.");
         }catch(Exception e){Note(note,e.Message,true);}
     }

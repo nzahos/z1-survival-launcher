@@ -87,13 +87,13 @@ internal sealed class NativeSession:ITools,IDisposable {
             // character request can open it without an extra F7 visit.
             if(row.Credential==null){
                 var current=await Discovery.Query(row,stop.Token);
-                if(!current.Fresh)throw new IOException("Check this server in Servers (F7).");
+                if(!current.Fresh)throw new IOException("Check this server in Saved Servers (F7).");
                 var granted=await Discovery.Unlock(directory,row,current,null,stop.Token);
                 scan?.Cancel();
                 row=granted.Row;saved[id]=row;
                 recent[id]=(granted.Info,Environment.TickCount64);
             }
-            if(row.Access() is not Invite code)throw new IOException("Check your saved login in Servers (F7).");
+            if(row.Access() is not Invite code)throw new IOException("Check your saved login in Saved Servers (F7).");
             link=new Link();await link.Start(code,true,row.Alias);
             if(closing){link.Dispose();return;}
             if(!saved.TryGetValue(id,out var latest)||row.Address!=latest.Address||row.Credential!=latest.Credential||!link.Connected)

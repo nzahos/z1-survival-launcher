@@ -1,6 +1,6 @@
 # Play with friends on different networks
 
-**Only the host forwards a port. Use TCP 31117 on both sides.** Guests save the host’s public IPv4 from **Servers (F7)** in the H1Z1 main menu. Solo, same-LAN and private VPN games need no router rule.
+**Only the host forwards a port. Use TCP 31117 on both sides.** Guests save the host’s public IPv4 with **Add Server** in the H1Z1 main menu. Solo, same-LAN and private VPN games need no router rule.
 
 | Router field | What to enter |
 | --- | --- |
@@ -26,11 +26,11 @@
 
 ## Guest
 
-1. Choose **Launch H1Z1**. Click **Servers** or press **F7** in the H1Z1 main menu. Choose **Add server**.
-2. Paste the IP with or without `:31117`. Use the public IP from outside the home or the host’s local IP on the same LAN. Optionally give the server a name. Click **Save server**.
-3. **Open** means you can join directly. A padlock in Servers and **[PW]** in the original list indicate a protected server. Type the host’s server password in the popup and choose **Unlock server**. Never enter a Steam password here. If you close the popup, select the row and click **Enter password**.
+1. Choose **Launch H1Z1**. In the H1Z1 main menu, choose **Add Server** next to the survivor name. You can also open **Saved Servers (F7)** and click **Add Server**.
+2. Paste the IP with or without `:31117`. Use the public IP from outside the home or the host’s local IP on the same LAN. Optionally give the server a name. Click **Add Server**.
+3. Open servers let you join directly. A padlock in **Saved Servers** and **[PW]** in the original list indicate a protected server. Type the host’s server password in the popup and choose **Unlock**. Never enter a Steam password here. If you close the popup, select the row and click **Enter Password**.
 4. The panel closes when access is ready. You can also use **F7** to return to the original server list. Choose the saved server and your survivor, then click **Join Game**. You can create a survivor on your first visit. Use windowed mode if an exclusive full-screen setting hides the buttons.
-5. On a later visit, your saved server remembers your survivor. For a protected server, use **Servers (F7) → Enter password**. A new game session or server restart requires the password again. The guest’s PC keeps a protected login for each survivor but never saves the password. If the host’s IP changes, edit the same entry. If the identity changes, check with the host before entering a password.
+5. On a later visit, your saved server remembers your survivor. For a protected server, use **Saved Servers (F7) → Enter Password**. A new game session or server restart requires the password again. The guest’s PC keeps a protected login for each survivor but never saves the password. If the host’s IP changes, edit the same entry. If the identity changes, check with the host before entering a password.
 
 The browser counts players who have entered the world. Loading players can hold a place before the count changes. When the host is away, **Single player** uses a separate, persistent local world.
 
@@ -42,7 +42,7 @@ Eight is the default. Larger groups are more likely to see lag or instability, e
 
 ## Returning on a new PC
 
-The host stops the server and opens **Players**. Confirm the correct survivor, choose **Copy recovery code**, and send it only to that person. It replaces their previous access. The player uses **F7**, selects **Edit** or **Add server**, then **Paste recovery code** and **Save server**. Recovering a survivor this way keeps the character and inventory. A recovery code restores only that survivor. Enter the current server password if prompted.
+The host stops the server and opens **Players**. Confirm the correct survivor, choose **Copy recovery code**, and send it only to that person. It replaces their previous access. The player uses **F7**, selects **Edit** or **Add Server**, and clicks **Paste** beside the IP address. Choose **Save** for an existing entry or **Add Server** to create one. Recovering a survivor this way keeps the character and inventory. A recovery code restores only that survivor. Enter the current server password if prompted.
 
 ## If a friend sees Offline
 

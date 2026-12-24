@@ -66,7 +66,7 @@ internal sealed class NetworkWindow:Shell {
             Text("If this PC has several addresses, use the selector above to choose the Wi-Fi, Ethernet or private VPN your friends can reach.",14,Muted)),16),
             Gap(Card(Stack(Text("Join from the same network",17,TextColor,true),
                 Gap(Text("1.  Start the host and wait for Online. Click Copy LAN IP.",14,TextColor),10),
-                Gap(Text("2.  Your friend opens Servers (F7) in the H1Z1 main menu and saves this IP under any name.",14,TextColor),10),
+                Gap(Text("2.  Your friend chooses Add Server in the H1Z1 main menu and saves this IP under any name.",14,TextColor),10),
                 Gap(Text("3.  If needed, they enter the server password. Then they pick that server and a survivor in H1Z1.",14,TextColor),10)),16),10,10),
             Text("Allow TCP 31117 on your private network if needed. For friends on other networks, choose Internet via router to see the port forwarding rule.",13.5,Muted));
         var caution=Text("Open by default. Set a password to limit access. All players can use /admin.",13,Gold,true);

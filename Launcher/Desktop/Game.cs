@@ -17,46 +17,6 @@ internal static class Native {
             _=SendMessageTimeoutW(hwnd,0x000C,IntPtr.Zero,"H1Z1",2,150,out _);
     }
 }
-// A button owned by the game, anchored to the top of its client area.
-// It never captures input outside the button or covers a full-screen
-// background. The real menu and its art remain the player's own client.
-internal sealed class ServerButton:Shell {
-    [StructLayout(LayoutKind.Sequential)]
-    struct Area { public int Left,Top,Right,Bottom; }
-    [StructLayout(LayoutKind.Sequential)]
-    struct Pixel { public int X,Y; }
-    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd,out Area rect);
-    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd,ref Pixel point);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
-    internal IntPtr ParentHandle{get;private set;}
-    internal IntPtr Handle{get;private set;}
-    internal ServerButton(Action open):base(172,42){
-        AsMenu();
-        WindowStartupLocation=WindowStartupLocation.Manual;ShowActivated=false;
-        ResizeMode=ResizeMode.NoResize;BorderThickness=new(0);
-        var b=ButtonOf("SERVERS     F7",open);
-        b.Foreground=Gold;b.FontSize=14;b.MinHeight=0;b.Padding=new(7,3,7,3);
-        b.ToolTip="Add a server, enter a password or manage saved addresses";
-        Content=b;
-    }
-    internal static (int X,int Y) Position(int x,int y,int width,int buttonWidth,int margin)=>
-        (x+Math.Max(0,(width-buttonWidth)/2),y+margin);
-    internal void Place(IntPtr game){
-        if(game==IntPtr.Zero||IsIconic(game)||!GetClientRect(game,out var area)||area.Right<420||area.Bottom<280){Hide();return;}
-        var origin=new Pixel();if(!ClientToScreen(game,ref origin)){Hide();return;}
-        if(Handle==IntPtr.Zero){
-            var native=new WindowInteropHelper(this){Owner=game};
-            ParentHandle=game;Handle=native.EnsureHandle();
-        }
-        var scale=VisualTreeHelper.GetDpi(this);
-        int width=(int)Math.Ceiling(Width*scale.DpiScaleX),height=(int)Math.Ceiling(Height*scale.DpiScaleY);
-        var at=Position(origin.X,origin.Y,area.Right,width,(int)Math.Round(10*scale.DpiScaleY));
-        // NOZORDER | NOACTIVATE | NOOWNERZORDER. Only move our button.
-        if(!SetWindowPos(Handle,IntPtr.Zero,at.X,at.Y,width,height,0x214)){Hide();return;}
-        if(!IsVisible)Show();
-    }
-}
 internal sealed class GameSession {
     const int Hotkey=0x5A18,BrowserKey=0x5A17;
     readonly string mode;
@@ -99,6 +59,9 @@ internal sealed class GameSession {
         Files.NeedSteam();Files.CheckDependencies();
         if(Files.Running("H1Z1")&&!(mode=="lab"&&link.Slot=="second"))throw new Exception("Close the other game before launching.");
         Depot.CheckClient(Files.Work);
+        // Acquire the local menu sheet before the client opens its packs.
+        if(link is NativeSession&&MenuArt.Current.Plate==null)
+            Log("Using the plain menu buttons. Could not read the December UI sheet.");
         try{before=GraphicsStore.Live.Capture("Before play");}catch(Exception e){Log("Graphics history: "+e.Message);}
         var spec=LaunchSettings(link is NativeSession);
         // A message-only window handles hotkeys while our game is in
@@ -147,7 +110,8 @@ internal sealed class GameSession {
             BrowseKey(hot&&menu);
             bool buttonFocused=serverButton!=null&&serverButton.Handle==Native.GetForegroundWindow();
             ShowServerButton(menu&&(hot||buttonFocused)&&browser==null&&tools==null);
-            if(!menu&&browser!=null)browser.Dismiss();
+            if(browser!=null&&(!menu||MenuFrame.Read(game.MainWindowHandle) is not MenuFrame area||
+               browser.ParentHandle!=game.MainWindowHandle||!browser.Place(area)))browser.Dismiss();
             Key(hot&&Permissions.Current(link)!=null);
         }catch(Exception e){Log("Window check: "+e.Message);Key(false);BrowseKey(false);}
     }
@@ -157,16 +121,20 @@ internal sealed class GameSession {
             return;
         }
         var hwnd=game.MainWindowHandle;
-        if(!Native.BelongsTo(hwnd,game.Id))return;
+        if(!Native.BelongsTo(hwnd,game.Id)||MenuFrame.Read(hwnd) is not MenuFrame area){
+            if(serverButton?.IsVisible==true)serverButton.Hide();
+            return;
+        }
         if(serverButton!=null&&serverButton.ParentHandle!=hwnd)serverButton.Close();
         if(serverButton==null){
             var created=new ServerButton(OpenServers);
             created.Closed+=(_,_)=>{if(serverButton==created)serverButton=null;};
             serverButton=created;
         }
-        serverButton.Place(hwnd);
+        serverButton.Attach(hwnd,area);
+        if(!serverButton.IsVisible)serverButton.Show();
     }
-    void OpenServers(){
+    void OpenServers(bool add=false){
         if(game==null||done||game.HasExited||tools!=null||browser!=null||link is not NativeSession {AtMenu:true} session)return;
         var front=Native.GetForegroundWindow();
         if(!Native.BelongsTo(front,game.Id)&&front!=serverButton?.Handle)return;
@@ -175,17 +143,22 @@ internal sealed class GameSession {
         Key(false);BrowseKey(false);
         try{
             ShowServerButton(false);
-            var panel=new ServersWindow();
-            new WindowInteropHelper(panel).Owner=hwnd;
+            if(MenuFrame.Read(hwnd) is not MenuFrame area)return;
+            var panel=new ServersWindow(add);
+            panel.Attach(hwnd,area);
             browser=panel;
             panel.Closed+=(_,_)=>{
                 browser=null;
                 if(done||game.HasExited)return;
-                session.Changed();
-                if(Native.BelongsTo(game.MainWindowHandle,game.Id))Native.SetForegroundWindow(game.MainWindowHandle);
+                // A list replacement can reset the selected character.
+                // Only send one if a bookmark or server grant changed.
+                if(panel.DirectoryChanged)session.Changed();
+                var active=Native.GetForegroundWindow();
+                if((Native.BelongsTo(active,Environment.ProcessId)||Native.BelongsTo(active,game.Id))&&Native.BelongsTo(game.MainWindowHandle,game.Id))
+                    Native.SetForegroundWindow(game.MainWindowHandle);
             };
-            panel.Show();panel.Activate();Log("Main menu server browser opened.");
-        }catch(Exception e){browser=null;Log("Servers: "+e.Message);}
+            panel.Show();if(panel.IsVisible)panel.Activate();Log("Main menu server browser opened.");
+        }catch(Exception e){browser?.Dismiss();browser=null;Log("Servers: "+e.Message);}
     }
     IntPtr Hot(IntPtr hwnd,int message,IntPtr id,IntPtr data,ref bool handled) {
         if(message==0x0312&&id.ToInt32()==BrowserKey){

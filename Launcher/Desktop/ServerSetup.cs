@@ -185,16 +185,17 @@ players who are connected. The limit is separate from saved characters.
 See HOW TO HOST.txt for firewall, provider and connection checks.
 
 JOIN A FRIEND
-Only the host forwards a port. In the H1Z1 main menu open Servers (F7).
-Choose Add server and paste the host IP with or without :31117. Name optional.
-For the same LAN use their local IP. Save. Open servers need no approval.
-A lock in Servers or [PW] in the original list means a password is required.
-Enter it in the menu popup. Never enter a Steam password.
-Edit a saved IP if it changes. If you lose access, ask the host to stop the
-server and use Players > Copy recovery code for your survivor. Use F7 > Edit
-or Add server > Paste recovery code and save. Keep that code private.
-Return with F7 and choose the server inside H1Z1. If an exclusive full-screen
-mode hides companion windows, use Windowed mode in the game settings.
+Only the host forwards a port. Select Add Server in the H1Z1 main menu.
+Enter the host IP with or without :31117. The server name is optional.
+On the same LAN use their local IP. Choose Add Server to save the address.
+Open servers need no approval. A padlock in Saved Servers (F7) or [PW] on
+the original list indicates a password. Enter it in the prompt and choose
+Unlock. Never use a Steam password. For later visits use F7 > Enter Password.
+Edit an IP if it changes. To recover a survivor, ask the host to stop the
+server and use Players > Copy recovery code. In F7 > Edit or Add Server,
+choose Paste beside the IP and save. Keep that code private.
+Return with F7 and select the server and survivor in H1Z1. Select Join Game.
+If exclusive full-screen hides the controls, use Windowed in game settings.
 
 UPDATES
 The launcher checks GitHub before play. Choose Update and restart or Later.
