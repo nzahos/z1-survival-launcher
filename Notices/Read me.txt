@@ -1,0 +1,65 @@
+Z1 SURVIVAL LAUNCHER  /  Third-party notices and server changes
+
+H1Z1, Just Survive and Steam remain the property of their respective owners.
+This community project is independent of Daybreak and Valve. The installer
+contains no retail executable, texture, level, sound or other game asset.
+Use your own licensed Steam download. No Steam inventory item is transferred.
+
+Survival server
+h1z1-server by Quentin Gruber and the H1Emu community
+Version 0.50.0, GPL-3.0-only. See Server-GPL-3.0.txt.
+https://github.com/QuentinGruber/h1z1-server/tree/c7bf3bbf20c4f8f0577d5aafe36239e9043f77bc
+
+Setup retrieves this public source revision, checks 624 files and builds it
+on the destination PC. The source, LICENSE and package-lock.json stay in
+Server\Runtime. The upstream checkout is unchanged. The local changes for
+the open-source server are provided as source under the same GPL version.
+See the Source directory here. Remove the final .txt suffix for each source
+file, or see the corresponding editable files in the installation.
+The above licensing of the server does not grant rights in the retail game.
+
+24 December 2026 changes include file-save protection, local ownership,
+private admission and menus, group handling, construction persistence,
+effects, bow behavior, walker height correction, live gameplay settings,
+resource rates, shared clocks, farm plot persistence, per-survivor recipes,
+movement and vehicle delivery, NPC navigation, background saves, and
+optional hosting through a single forwarded TCP port. The server modules
+changed during loading are identified and hash checked in Launcher\server.cjs.
+The retail client, platform and security binaries are not patched.
+
+Rebuilding the server
+Use portable Node.js 24.24.0 x64 with its bundled npm in a fresh copy of
+the installed server sources and the same package-lock.json. From that
+folder run npm ci --omit=dev --ignore-scripts --no-audit --no-fund.
+Build node_modules\h1z1-dataschema with its own local TypeScript compiler
+using node node_modules\typescript\bin\tsc -p tsconfig.json from that
+package directory. Repeat the same command in the server root. The launcher
+uses the exact verified release. Keep development work separate from saves.
+
+Runtime notices
+The .NET 10.0.9 Windows desktop components are bundled with the application.
+See NET-license.txt, WindowsDesktop-license.txt and NET-third-party.txt.
+Portable Node.js is downloaded from https://nodejs.org/dist/v24.24.0/
+and retains its own LICENSE. Individual server dependency notices are
+included in the respective npm packages on the installing computer.
+
+Local terrain reader
+LZHAM Alpha8, Copyright 2009-2011 Richard Geldreich, Jr. MIT license.
+https://github.com/richgel999/lzham_alpha/tree/4f4544d9a490e088ae6fd63692c46d51bec0a392
+See LZHAM-license.txt. The decoder is built from that revision with Zig
+0.14.1 as a bounded WebAssembly module. Source for the host-specific
+adapter is in Source/Tools/Heights. No retail terrain is bundled. The host
+reads local heights in memory from its own verified install.
+
+Additional server integration changes in 1.3 (23 December 2026)
+NPC placement, local ground contact, patrols, sensory and melee checks,
+barrier handling, live AI restart, and player spawn filtering.
+
+Additional integration changes in 1.5 (24 December 2026)
+Direct IP access, optional password checks, game menu controls, live player
+limits, guest traffic accounting, update and recovery tools, vehicle signals,
+wildlife hearing, container and crafting values, and removal of starter gifts.
+The corresponding launcher, server integration and build sources are at
+https://github.com/nzahos/z1-survival-launcher/tree/v1.5.0
+A release signature authenticates the update record. It is separate from
+a Windows Authenticode publisher certificate.
