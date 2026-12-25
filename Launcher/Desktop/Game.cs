@@ -58,7 +58,7 @@ internal sealed class GameSession {
         try{before=GraphicsStore.Live.Capture("Before play");}catch(Exception e){Log("Graphics history: "+e.Message);}
         var spec=LaunchSettings(link is NativeSession);
         if(link is NativeSession session){
-            flow=new PlayFlow(row=>row==null?session.ChooseSolo():row.Local?session.ChooseHost():session.ChooseSaved(row.Data,row.Info),
+            flow=new PlayFlow(session.Worlds,row=>row.Local?session.ChooseHost():session.ChooseSaved(row.Data,row.Info),
                 session.Changed,Quit,()=>Log("Multiplayer page embedded."));
             flow.Navigate+=Navigate;
         }
@@ -103,7 +103,7 @@ internal sealed class GameSession {
         // Finish this input event, then lay it out across the client.
         var dock=surface;
         source?.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(()=>{
-            if(surface!=dock||dock?.Root is not MenuNavigation)return;
+            if(surface!=dock||dock?.Root is not (MenuNavigation or SoloReady))return;
             Drop();Tick();
         }));
     }
@@ -136,18 +136,24 @@ internal sealed class GameSession {
             var parent=game.MainWindowHandle;
             var front=Native.GetForegroundWindow();
             bool active=Native.BelongsTo(parent,game.Id)&&(front==parent||front==surface?.Handle);
-            bool menu=link is NativeSession {AtMenu:true};
+            var session=link as NativeSession;
+            bool opening=session?.OpeningServer==true;
+            bool menu=session?.AtMenu==true||opening;
+            bool startPage=opening||session?.PendingWorld!=null;
             if(surface?.Root is AdminTools tools)tools.RefreshAccess();
             if(surface!=null&&(surface.Closed||surface.ParentHandle!=parent||menu!=(surface.Root is ClientMenu)))Drop();
+            if(surface!=null&&menu&&(surface.Current is WorldLoading)!=startPage&&
+               (opening||surface.Root is WorldLoading||startPage))Drop();
             Key(active&&!menu&&surface==null&&Permissions.Current(link)!=null&&link.Menu!=null);
             if(!active||Files.Now<retryAt||MenuFrame.Read(parent) is not MenuFrame frame)return;
             if(surface!=null&&!surface.Place(frame))Drop();
             if(menu&&surface==null&&flow!=null){
-                var page=flow.Next();
+                GamePage page=startPage?flow.Loading(session!.PendingWorld,session.PendingSurvivor):flow.Next();
                 surface=new GameSurface(parent,frame,page);
                 flow.Opening(surface);
-                Log((page is PlayMenu?"Play menu":"Survivor navigation")+" embedded. "+frame.Width+"x"+frame.Height+".");
+                Log((page switch{PlayMenu=>"Play menu",WorldLoading=>"Loading screen",SoloReady=>"Solo confirmation",_=>"Survivor navigation"})+" embedded. "+frame.Width+"x"+frame.Height+".");
             }
+            if(opening&&surface?.Current is WorldLoading wait)wait.Step(session!.ServerStage);
         }catch(Exception e){
             Key(false);Drop();
             if(Files.Now>=retryAt){Log("Window check: "+e.Message);retryAt=Files.Now+1800;}

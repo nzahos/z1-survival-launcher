@@ -42,7 +42,7 @@ Open **Host Server → Manage players**. Look up a current or past player by nam
 4. Choose or create a survivor in H1Z1 and click **Join Game**. Click **Main Menu** if you want to pick a different world first.
 5. On a later visit, select a saved name under **Multiplayer** and choose **Select Server**, **Connect** or **Enter Password**. Protected servers require the password again after a game or host restart. This PC keeps a protected survivor login. It never saves the password. If the IP changes, edit the same entry. If the server identity changes, check with the host before entering a password.
 
-**Players** counts survivors in the world. A player who is loading can hold a place before the count changes. **Single Player** uses your separate, persistent local world. It works offline from friends and while you host.
+**Players** counts survivors in the world. A player who is loading can hold a place before the count changes. In **Single Player**, choose a local save and click **Play World**, or use **Create World** to start a new survivor. These worlds save separately and work while you host or while friends are offline.
 
 The game uses borderless mode during an exclusive fullscreen session so the menu and admin controls can appear inside its window. The launcher restores the prior mode on normal exit if you left it unchanged.
 

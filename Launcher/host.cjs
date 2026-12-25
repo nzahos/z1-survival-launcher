@@ -3,10 +3,10 @@
 // with the upstream worker for the zone gateway and normal AI workers.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {setTimeout:wait}=require('node:timers/promises');
-const {runtime,paths,read,liveFile,acquire,release,checkWorld,validateForStart,snapshot}=require('./world.cjs');
+const {runtime,read,liveFile,acquire,release,checkWorld,validateForStart,snapshot}=require('./world.cjs');
 const {checkRuntime,checkConfig,gamePorts,endpoints,socketCheck}=require('./checks.cjs');
 const {guardSaves,serializeSaves}=require('./solo.cjs');
-const p=paths(process.argv.includes('--lab')?'lab':process.argv.includes('--coop')?'coop':process.argv.includes('--trial'));
+const p=require('./worlds.cjs').selected(process.argv.includes('--lab')?'lab':process.argv.includes('--coop')?'coop':process.argv.includes('--trial'),process.argv.slice(2));
 const parallelSolo=process.argv.includes('--parallel-solo');
 assert(!parallelSolo||!p.coop&&!p.lab&&!p.trial,'Only a standalone solo save can use alternate sockets.');
 const ports=gamePorts(parallelSolo);
@@ -19,7 +19,7 @@ const counts=bag=>Object.keys(bag||{}).length;
 const dashboard=liveFile(p.status);
 function report() {
   if(!lease)return;
-  const v={id:lease.id,pid:process.pid,state,phase,updated:Date.now(),started:Date.parse(lease.created),lastSave,errors,trial:p.trial,coop:p.coop,parallelSolo,capacity:p.coop?p.capacity??8:p.lab?2:1,guests:bridge?.active||0,waitSeconds:bridge?.waitSeconds||0,joined,loaded,exited};
+  const v={id:lease.id,pid:process.pid,worldKey:p.key,state,phase,updated:Date.now(),started:Date.parse(lease.created),lastSave,errors,trial:p.trial,coop:p.coop,parallelSolo,capacity:p.coop?p.capacity??8:p.lab?2:1,guests:bridge?.active||0,waitSeconds:bridge?.waitSeconds||0,joined,loaded,exited};
   if(zone?._ready)Object.assign(v,{clients:counts(zone._clients),players:counts(zone._characters),inWorld:zone.totalInWorld?.()||0,npcs:counts(zone._npcs),
     localPresent:Object.values(zone._clients).some(c=>c.loginSessionId==='host'),
     vehicles:counts(zone._vehicles),loot:counts(zone._spawnedItems),props:counts(zone._lootableProps),ai:zone.aiEnabled,

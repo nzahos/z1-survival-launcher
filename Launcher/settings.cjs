@@ -127,7 +127,7 @@ function install(z,p){
     z.airdropManager.applyConfig(cfg);
   }
   prepare(z,current);
-  const history=path.join(p.state,'Settings');
+  const history=path.join(p.settingsRoot??p.state,'Settings');
   const profile=p.coop?'Private host':p.lab?'Test world':'Single player';
   const record=()=>path.join(history,digest(source)+'.previous.yaml');
   const safeHistory=()=>{

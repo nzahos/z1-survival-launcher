@@ -221,12 +221,12 @@ internal sealed class PlayMenu:ClientMenu {
         online=CommandButton("MULTIPLAYER",multiplayer,"MenuLarge");
         foreach(var item in new[]{solo,online}){item.Height=84;item.Width=340;}
         feedback=Info("",44,17);
-        var one=Center("Your saved world on this computer",16,Ash);
+        var one=Center("Create a world or continue a local save",16,Ash);
         var many=Center("Join a server or add one by IP",16,Ash);
         exit=CommandButton("EXIT GAME",quit??Close);exit.Width=175;exit.Height=32;exit.FontSize=14;
         Page(Stack(title,Gap(band,-4),Gap(solo,44),Gap(one,1),Gap(online,21),Gap(many,1),Gap(exit,36),Gap(feedback,16)));
         PreviewKeyDown+=(_,e)=>{
-            if(e.Key==Key.Escape){e.Handled=true;if(solo.IsEnabled)Close();}
+            if(e.Key==Key.Escape)e.Handled=true;
         };
     }
     internal void Waiting(bool wait,string message="",bool error=false){

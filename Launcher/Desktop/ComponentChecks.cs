@@ -16,7 +16,7 @@ internal static class ComponentChecks {
         var assembly=Assembly.GetExecutingAssembly();
         string[] keys=assembly.GetManifestResourceNames();
         string[] modules=["browser","catalog","checks","control","debug","effects","field","groups","host",
-            "inventory","lighting","loot","peer","players","private","rules","server","settings","solo","survival","ground","senses","terrain","discovery","crafting","medicine","harvest","stations","pickup","combat","hazards","upkeep","ignition","vitals","delivery","network","motion","persistence","definitions","friends","moderation","tuning","world"];
+            "inventory","lighting","loot","peer","players","private","rules","server","settings","solo","survival","ground","senses","terrain","discovery","crafting","medicine","harvest","stations","pickup","combat","hazards","upkeep","ignition","vitals","delivery","network","motion","persistence","definitions","friends","moderation","tuning","world","worlds"];
         string[] extras=["files/HOW TO HOST.txt","files/Launcher/height.wasm","files/Tests/meeting.cjs","files/Tests/slots.cjs","files/Tests/observe.cjs",
             "files/Tools/verify-client.cjs","files/Server/Config/survival.example.yaml"];
         var expected=modules.Select(name=>"files/Launcher/"+name+".cjs").Concat(extras).ToHashSet(StringComparer.Ordinal);
@@ -34,7 +34,7 @@ internal static class ComponentChecks {
         Require(instructions.Contains("TCP 31117")&&instructions.Contains("Copy public IP")&&instructions.Contains("Multiplayer → Add Server")&&instructions.Contains("Single Player")&&
             instructions.Contains("Leave UDP 1115, 1117 and 1125 closed")&&instructions.Contains("/admin"),"Hosting instructions incomplete");
         Require(Guide.Text.Contains(Depot.ManifestId.ToString())&&Guide.Text.Contains("Steam Mobile")&&!Guide.Text.Contains("download_depot")&&
-            Guide.Text.Contains("Multiplayer > Add Server")&&Guide.Text.Contains("Single Player")&&Guide.Text.Contains("F8"),"Guide missing.");
+            Guide.Text.Contains("Multiplayer > Add Server")&&Guide.Text.Contains("Single Player")&&Guide.Text.Contains("Play World")&&Guide.Text.Contains("Restore as Copy")&&Guide.Text.Contains("F8"),"Guide missing.");
     }
     sealed class TestTools:ITools {
         public string Slot=>"guest1";

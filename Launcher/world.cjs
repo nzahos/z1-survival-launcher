@@ -80,6 +80,7 @@ function acquire(p,mode) {
   const updating=()=>fs.existsSync(path.join(root,'State','Updates','pending.json'));
   if(updating())throw Error('Launcher update in progress. Reopen the launcher before starting a world.');
   const owner={pid:process.pid,id:crypto.randomUUID(),mode,created:new Date().toISOString()};
+  if(p.key)owner.worldKey=p.key;
   const tmp=path.join(p.state,'lease-'+owner.id+'.json');
   write(tmp,owner);
   try { fs.linkSync(tmp,p.lock); }

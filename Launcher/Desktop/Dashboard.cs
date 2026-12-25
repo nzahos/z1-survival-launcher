@@ -119,10 +119,10 @@ internal sealed class Dashboard:Shell {
         accessLabel.VerticalAlignment=VerticalAlignment.Center;
         var accessRow=Pair(Pair(accessLabel,accessState,121,true),password,164);
         privateControls=Stack(Gap(hostRow,9,0),Gap(accessRow,8),Gap(limitRow,8,3),limitHint,Gap(adminRow,5));
-        saves.Items.Add("Host backups");saves.Items.Add("Solo backups");
+        saves.Items.Add("Host backups");saves.Items.Add("First solo world");
         if(UpdateInstall.Development(Files.Root))saves.Items.Add("Test backups");
         saves.SelectedIndex=0;
-        saves.ToolTip="This chooses files for maintenance only. Select your world in H1Z1.";
+        saves.ToolTip="Choose Backups in Single Player for any solo world. These tools cover the host and the first solo save.";
         saves.SelectionChanged+=(_,_)=>Update();
         var top=Pair(head,Gap(signal,8));
         var view=Card(Stack(top,Gap(counts,2,6),description,privateControls,
@@ -162,7 +162,7 @@ internal sealed class Dashboard:Shell {
         hostPage=Frame(Stack(hero,Gap(Stack(help,Gap(body,9),Gap(Card(status,10),12)),9,6,22,22)));
         Present(false);
         SetNetwork(null);
-        Note(status,"Your hosted world and single-player world save separately.");
+        Note(status,"Hosted and single-player worlds save separately.");
         PreviewKeyDown+=(_,e)=>{
             if(hostingPage&&e.Key==System.Windows.Input.Key.Escape&&!saves.IsDropDownOpen){
                 e.Handled=true;ShowHome();
@@ -461,7 +461,7 @@ internal sealed class Dashboard:Shell {
             bool connected=ready&&coop&&info!.Guests>0;
             bool worldIdle=!busy&&!playing&&!File.Exists(Path.Combine(Files.State(Storage),"owner.json"));
             saves.IsEnabled=!busy;
-            profileTitle=Storage switch {"coop"=>"Private world","lab"=>"Test world",_=>"Solo world"};
+            profileTitle=Storage switch {"coop"=>"Private world","lab"=>"Test world",_=>"First solo world"};
             start.IsEnabled=!busy&&!playing&&idle&&!other&&canHost&&!identityError&&!permissionsError;
             stop.IsEnabled=!busy&&!playing&&empty&&!connected;
             restart.IsEnabled=stop.IsEnabled&&canHost;

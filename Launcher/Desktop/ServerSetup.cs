@@ -160,12 +160,16 @@ PLAY
 Open H1Z1 Launcher and click Launch Game. Pick your world in the
 H1Z1 main menu. You do not need to host a server to play on your own.
 
-• Single Player starts your persistent world on this PC. No friend or host
-  needs to be online. Keep Steam signed in for the original client.
+• In Single Player, pick a save and choose Play World. To start fresh,
+  select Create World and choose a world name, survivor and appearance.
+  Loading starts right away. Keep Steam signed in. No host is needed.
+  If H1Z1 asks for confirmation, click Join Server on the ready screen.
+• Rename changes only the label. Archive hides a save until you select
+  Archived and Restore. Backups > Restore as Copy makes a separate world.
 • Choose Multiplayer. Select My private server to play on your own host,
   or choose a saved name to join a friend. Click Select Server. Players
   shows the number in the world and the server capacity.
-• Create or select your survivor, then click Join Game. Allow time for Z1 to load.
+• In Multiplayer, choose or create a survivor, then click Join Game.
   During a rush of joins, wait for the countdown on the server row to finish.
   The host accepts five new sessions per minute. See Max players below.
   If the client closes, keep the launcher open until it finishes saving.
@@ -244,8 +248,9 @@ Disabling Base decay also pauses repair costs and empty foundation removal.
 Under Time & weather, turn dynamic weather off to use a fixed sky for everyone.
 
 For a party use /group invite followed by the survivor name. Parties end when
-the host stops. Solo and hosted saves are separate. With the world stopped,
-choose the right save in the launcher for Backup world or Restore world.
+the host stops. Solo and hosted saves are separate. Open Backups on the
+Single Player screen for local saves. The launcher maintenance tools cover
+the host and your first solo world.
 
 Use View logs for diagnostics. Preserve World, Backups, State, Server\Config
 and Client\Working\UserOptions.ini when moving your installation. Do not

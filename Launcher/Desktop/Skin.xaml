@@ -369,6 +369,52 @@
     <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     <Setter Property="TextWrapping" Value="NoWrap"/>
   </Style>
+  <DataTemplate x:Key="BackupRow">
+    <TextBlock Style="{StaticResource MenuValue}" Text="{Binding Spoken}" Margin="17,0,14,0"/>
+  </DataTemplate>
+  <Style x:Key="WorldItem" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+      <Border Height="90" Background="#EC050505" Margin="0,0,0,2">
+        <Border Name="Selection" BorderThickness="4,0,0,0" BorderBrush="Transparent">
+          <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+        </Border>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Selection" Property="Background" Value="#441F1F"/></Trigger>
+        <Trigger Property="IsSelected" Value="True">
+          <Setter TargetName="Selection" Property="Background" Value="#510606"/>
+          <Setter TargetName="Selection" Property="BorderBrush" Value="#D63021"/>
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Selection" Property="BorderBrush" Value="White"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <DataTemplate x:Key="WorldRow">
+    <Grid Margin="14,10,16,10" Height="70">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="119"/><ColumnDefinition Width="*"/><ColumnDefinition Width="224"/>
+      </Grid.ColumnDefinitions>
+      <Border BorderBrush="#664D4D4D" BorderThickness="1" Background="#272727">
+        <Grid Background="{DynamicResource WorldMap}">
+          <Border Background="#64000000"/>
+          <TextBlock FontFamily="Impact" FontSize="32" FontWeight="Normal" Foreground="White" Text="Z1"
+                     VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        </Grid>
+      </Border>
+      <StackPanel Grid.Column="1" Margin="20,0,5,0" VerticalAlignment="Center">
+        <TextBlock Style="{StaticResource MenuValue}" FontSize="24" Text="{Binding Name}" Foreground="White"/>
+        <TextBlock Style="{StaticResource MenuValue}" FontFamily="{DynamicResource BodyType}" FontWeight="Medium"
+                   FontSize="16" Foreground="{Binding Color}" Margin="0,4,0,0" Text="{Binding Description}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2" VerticalAlignment="Center">
+        <TextBlock Style="{StaticResource MenuValue}" TextAlignment="Right" FontSize="17" Foreground="White" Text="{Binding Day}"/>
+        <TextBlock Style="{StaticResource MenuValue}" TextAlignment="Right" FontFamily="{DynamicResource BodyType}" FontWeight="Medium"
+                   FontSize="15" Margin="0,3,0,0" Foreground="#D1CECC" Text="{Binding Time}"/>
+      </StackPanel>
+    </Grid>
+  </DataTemplate>
   <DataTemplate x:Key="ServerRow">
     <Grid Width="800" Height="40">
       <Grid.ColumnDefinitions>

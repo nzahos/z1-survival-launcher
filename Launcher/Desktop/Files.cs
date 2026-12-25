@@ -13,6 +13,18 @@ using Microsoft.Win32;
 
 namespace Survival;
 
+internal sealed record SavedWorld(string Key,string Name,string Survivor,int Head,long Last,long Created,bool Archived,string? Problem=null) {
+    DateTime? Played=>Last is >0 and <253402214400000?DateTimeOffset.FromUnixTimeMilliseconds(Last).LocalDateTime:null;
+    public string Day=>Played is not DateTime d?"":d.Date==DateTime.Today?"Today":d.Date==DateTime.Today.AddDays(-1)?"Yesterday":d.ToString("MMM d, yyyy");
+    public string Time=>Played?.ToShortTimeString()??"";
+    public string Description=>Problem??(Survivor.Length==0?"New world   /   Create a survivor":"Survivor     "+Survivor);
+    public string Spoken=>string.Join(", ",Name,Description,Day,Time);
+    public string Color=>Problem==null?"#D7D2CE":"#FF8B80";
+}
+internal sealed record WorldAction(string Action,string? Key=null,string? Name=null,string? Survivor=null,string? Character=null,int Head=0);
+internal sealed record WorldResult(SavedWorld[]? Rows=null,string? Key=null,string? Error=null,bool Entered=false,bool Manual=false,string[]? Backups=null);
+internal delegate Task<WorldResult> WorldService(WorldAction action,Action<string>? progress);
+
 internal static class Files {
     internal static string Exe => Environment.ProcessPath!;
     internal static string Root => Path.GetDirectoryName(Exe)!;

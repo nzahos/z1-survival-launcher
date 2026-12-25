@@ -105,9 +105,7 @@ function limit(p,label,ms=6500){
 async function backend(port,ms=9000) {
   const conn=new SOEClient('LoginUdp_11','127.0.0.1',port,clientKey,0);
   reliableStreams(conn);
-  function call(name,fields={}) {
-    const packet=proto.pack(name,fields);
-    assert(packet,'Missing request '+name);
+  function receive(name,packet) {
     let onData;
     const promise=new Promise((resolve,reject)=>{
       onData=(err,data)=>{
@@ -119,9 +117,14 @@ async function backend(port,ms=9000) {
       };
       conn.on('appdata',onData);
     });
-    try{conn.sendAppData(packet,true);}
+    try{if(packet)conn.sendAppData(packet,true);}
     catch(e){conn.off('appdata',onData);throw e;}
     return limit(promise,name,ms).finally(()=>conn.off('appdata',onData));
+  }
+  function call(name,fields={}) {
+    const packet=proto.pack(name,fields);
+    assert(packet,'Missing request '+name);
+    return receive(name,packet);
   }
   try{
   const linked=once(conn,'connect');conn.connect();await limit(linked,'login handshake');
@@ -137,7 +140,7 @@ async function backend(port,ms=9000) {
   pulse.unref();
   conn._connection.once('close',()=>clearInterval(pulse));
   let closed=false;
-  return {call,roster,list,stopPulse:()=>clearInterval(pulse),close:()=>{if(!closed){closed=true;clearInterval(pulse);conn.disconnect();}}};
+  return {call,roster,list,nextLogin:()=>receive('CharacterLoginReply'),stopPulse:()=>clearInterval(pulse),close:()=>{if(!closed){closed=true;clearInterval(pulse);conn.disconnect();}}};
   }catch(error){conn.disconnect();throw error;}
 }
 

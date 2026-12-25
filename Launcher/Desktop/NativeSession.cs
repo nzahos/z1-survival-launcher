@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Buffers.Binary;
 namespace Survival;
 
-// The retail game still owns survivor creation, selection and Join Game.
-// These messages choose which world is presented to that screen.
+// Multiplayer preserves the original survivor and Join Game controls.
+// The embedded solo library talks only to the local menu process.
 internal sealed class NativeSession:ITools,IDisposable {
     readonly Action<string,bool> update;
     readonly Book directory;
@@ -23,7 +23,13 @@ internal sealed class NativeSession:ITools,IDisposable {
     bool closing,worldLoaded,menuVisible;
     internal bool AtMenu=>menuVisible&&!closing&&connected==0&&!worldLoaded;
     string final="";
-    int selectionId;
+    int selectionId,worldId;
+    TaskCompletionSource<WorldResult>? world;
+    Action<string>? report;
+    internal bool OpeningServer{get;private set;}
+    internal string ServerStage{get;private set;}="";
+    internal string? PendingWorld{get;private set;}
+    internal string PendingSurvivor{get;private set;}="";
     TaskCompletionSource<bool>? selection;
     public string Slot=>selected?.Slot??"";
     public Roster? Roster=>selected?.Roster;
@@ -47,7 +53,19 @@ internal sealed class NativeSession:ITools,IDisposable {
                 if(!line.StartsWith("Z1UI ")){Log(line);continue;}
                 var msg=JsonSerializer.Deserialize<JsonElement>(line[5..]);
                 switch(msg.GetProperty("op").GetString()){
-                    case "menu":menuVisible=msg.GetProperty("visible").GetBoolean();break;
+                    case "menu":
+                        menuVisible=msg.GetProperty("visible").GetBoolean();
+                        OpeningServer=!menuVisible&&connected==0&&!closing;
+                        if(OpeningServer)ServerStage="Connecting…";
+                        break;
+                    case "progress":
+                        if(world!=null&&msg.GetProperty("request").GetInt32()==worldId)
+                            report?.Invoke(msg.GetProperty("text").GetString()??"Loading…");
+                        break;
+                    case "worlds":
+                        if(world!=null&&msg.GetProperty("request").GetInt32()==worldId)
+                            world.TrySetResult(msg.Deserialize<WorldResult>(Files.Options)??new(Error:"Missing world data."));
+                        break;
                     case "focused":
                         if(msg.GetProperty("request").GetInt32()==selectionId)
                             selection?.TrySetResult(msg.GetProperty("ok").GetBoolean());
@@ -63,15 +81,19 @@ internal sealed class NativeSession:ITools,IDisposable {
                     case "state":
                         connected=msg.GetProperty("connected").GetInt32();
                         if(connected!=0&&handedOff==0)handedOff=Files.Now;
-                        update(msg.GetProperty("text").GetString()!,msg.GetProperty("error").GetBoolean());break;
+                        if(connected!=0)OpeningServer=false;
+                        string text=msg.GetProperty("text").GetString()!;
+                        if(OpeningServer)ServerStage=text;
+                        update(text,msg.GetProperty("error").GetBoolean());break;
                     case "closed":final=msg.GetProperty("text").GetString()!;break;
                     case "error":
                         final=msg.GetProperty("text").GetString()!;
                         ready.TrySetException(new IOException(final));update(final,true);break;
                 }
             }
+            world?.TrySetException(new IOException("Game menu closed."));
             if(!closing){update("Game menu service exited. Check View logs.",true);ready.TrySetException(new IOException("Game menu service stopped."));}
-        }catch(Exception e){Log(e.Message);if(!closing){ready.TrySetException(e);update(e.Message,true);}}
+        }catch(Exception e){Log(e.Message);world?.TrySetException(e);if(!closing){ready.TrySetException(e);update(e.Message,true);}}
     }
     void Unlink(int id,bool notify=true){
         if(id<100||id==connected)return;
@@ -126,7 +148,26 @@ internal sealed class NativeSession:ITools,IDisposable {
     }
     object[] Rows(Dictionary<int,Bookmark> data)=>data.Select(e=>(object)new{id=e.Key,name=e.Value.Name,
         info=recent.TryGetValue(e.Key,out var result)?result.Info:null}).ToArray();
-    internal Task ChooseSolo()=>Choose(1);
+    internal async Task<WorldResult> Worlds(WorldAction command,Action<string>? progress){
+        if(!AtMenu||selection!=null||world!=null||child==null||child.HasExited)throw new IOException("Wait for the game menu to finish loading.");
+        bool playing=command.Action=="play";
+        var pending=world=new TaskCompletionSource<WorldResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        report=progress;
+        try{
+            if(playing){
+                scan?.Cancel();
+                PendingWorld=command.Name??"Single Player";
+                PendingSurvivor=command.Character??command.Survivor??"";
+                Log("Play World requested.");
+            }
+            if(command.Action=="list")Log("Single Player selected.");
+            Write(new{op="worlds",request=++worldId,command.Action,command.Key,command.Name,command.Survivor,command.Character,command.Head});
+            var result=await pending.Task.WaitAsync(TimeSpan.FromSeconds(playing?150:12),stop.Token);
+            if(!string.IsNullOrWhiteSpace(result.Error))throw new IOException(result.Error);
+            return result;
+        }catch(TimeoutException){throw new IOException("The world did not respond. Check View logs before trying again.");}
+        finally{world=null;report=null;PendingWorld=null;PendingSurvivor="";}
+    }
     internal Task ChooseHost()=>Choose(2);
     internal Task ChooseSaved(Bookmark row,ServerInfo? info)=>Choose(0,row,info);
     async Task Choose(int id,Bookmark? row=null,ServerInfo? info=null){
@@ -147,14 +188,13 @@ internal sealed class NativeSession:ITools,IDisposable {
             // expose a stale server list between adding and selecting it.
             Write(new{op="focus",id,request=++selectionId,rows=Rows(data)});
             if(!await ack.Task.WaitAsync(TimeSpan.FromSeconds(6),stop.Token)||!AtMenu)
-                throw new IOException(id==1?"Single Player is unavailable. Check the solo save in the launcher.":
-                    "This server is no longer available. Refresh the list and try again.");
-            Log(id==1?"Single Player selected.":id==2?"Local multiplayer selected.":"Saved server selected.");
+                throw new IOException("This server is no longer available. Refresh the list and try again.");
+            Log(id==2?"Local multiplayer selected.":"Saved server selected.");
         }catch(TimeoutException){throw new IOException("The survivor list did not respond. Please try again.");}
         finally{selection=null;}
     }
     async Task Refresh(bool force=false) {
-        if(closing||connected!=0||selection!=null)return;
+        if(closing||connected!=0||selection!=null||world!=null)return;
         if(scan!=null&&!force)return;
         var previous=scan;
         using var currentScan=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -189,7 +229,7 @@ internal sealed class NativeSession:ITools,IDisposable {
                         Log("Local host stage "+latestPhase+".");
                     }
                 }
-                if(!worldLoaded&&connected!=0&&Roster is Roster value&&value.Players.Any(p=>p.Slot==Slot&&(p.InWorld||p.Ready))) {
+                if(!worldLoaded&&connected!=0&&Roster is Roster value&&value.Players.Any(p=>p.Slot==Slot&&(p.InWorld||connected!=1&&p.Ready))) {
                     worldLoaded=true;Log("World load confirmed.");
                     var player=value.Players.First(p=>p.Slot==Slot);
                     update(connected<100||player.CanAdmin?"Connected. Type /admin in chat to enable F8.":"Connected to the server.",false);
@@ -219,7 +259,7 @@ internal sealed class NativeSession:ITools,IDisposable {
             int port=await ready.Task.WaitAsync(TimeSpan.FromSeconds(35));
             if(port!=1125)throw new IOException("Unexpected login address.");
             _=Refresh(true);_=Watch();
-            update("Opening H1Z1. Select Single player or a server in the original game menu.",false);
+            update("Opening H1Z1. Choose Single Player or Multiplayer in the game.",false);
             result=await launch();
             if(connected!=0&&!worldLoaded)Log("Game exited "+(Files.Now-handedOff)+" ms after zone handoff, before world load completed. Exit code "+result+".");
         }finally{
@@ -230,7 +270,7 @@ internal sealed class NativeSession:ITools,IDisposable {
             if(child.ExitCode!=0)throw new IOException(final.Length>0?final:"Menu service stopped without confirming shutdown. Check View logs.");
         }
         if(selected is Link {Removal:string reason}){update(reason,true);return;}
-        if(connected!=0&&!worldLoaded)throw new IOException("H1Z1 closed during Join Game (exit "+result+"). "+final+" Cancel any Steam install offer. See View logs.");
+        if(connected!=0&&!worldLoaded)throw new IOException("H1Z1 closed during loading. "+final+" Cancel any Steam install offer. See View logs.");
         if(result!=0)throw new IOException("H1Z1 closed with exit code "+result+". Check View logs.");
         update(final.Length>0?final:"Game closed.",false);
     }

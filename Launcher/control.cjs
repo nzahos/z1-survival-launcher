@@ -8,7 +8,8 @@ const {node,working,tasks,checkRuntime,checkClient,checkSteam,checkConfig,gamePo
 const args=process.argv.slice(2);
 const lab=args.includes('--lab'),coop=args.includes('--coop');
 assert(!(lab&&coop),'Select a single world.');
-const p=paths(lab?'lab':coop?'coop':false);
+const selector=require('./worlds.cjs');
+const p=selector.selected(lab?'lab':coop?'coop':false,args);
 const profile=lab?'lab':coop?'coop':'solo';
 const bind=args.find(a=>a.startsWith('--bind='))?.slice(7);
 const gate={state:p.state,lock:path.join(p.state,'operation.json')};
@@ -28,6 +29,7 @@ function message(text,stage='working') {
 function active() {
   const owner=fileIfPresent(p.lock);
   if(!owner)return null;
+  if(!lab&&!coop&&(owner.worldKey??'main')!==(p.key??'main'))throw Error('A different solo world is active. Wait for it to finish saving.');
   if(!alive(owner.pid))throw Error('Unclean shutdown. Open the recovery instructions in INSTALLATION.md. The saved world is still in place.');
   if(owner.mode!=='server')throw Error('World busy with '+owner.mode+'. Try again when it finishes.');
   return owner;
@@ -88,7 +90,7 @@ async function start() {
     if(busy.length)throw Error('Another process is already using UDP '+login+' or '+zone+'. It was left running.');
     message('Starting the Z1 server on this computer…');
     const base=path.join(p.logs,'host-'+stamp());
-    launch=startProcess(node,[path.join(__dirname,'host.cjs'),...(parallelSolo?['--parallel-solo']:lab?['--lab']:coop?['--coop','--bind='+bind,...(publicIp?['--public-ip='+publicIp]:[])]:[])],root,base);
+    launch=startProcess(node,[path.join(__dirname,'host.cjs'),...(p.key?['--world='+p.key]:[]),...(parallelSolo?['--parallel-solo']:lab?['--lab']:coop?['--coop','--bind='+bind,...(publicIp?['--public-ip='+publicIp]:[])]:[])],root,base);
     launch.child.unref();
     launch.basename=path.basename(base);
   } else message('Checking the running server…');
@@ -127,12 +129,22 @@ async function empty(owner) {
   }
   throw Error('Still waiting for the character to disconnect and save. The server remains open. Check Logs.');
 }
+// Windows may keep a just-exited image in Tasklist for a few seconds.
+// Only the automatic, instance-bound release can wait. A manual stop
+// still refuses an open game immediately. Never terminate a process.
+async function waitForExit(isOpen=()=>tasks('H1Z1.exe').length,sleep=delay){
+  for(let i=0;i<60&&isOpen();i++)await sleep(250);
+  if(isOpen())throw Error('H1Z1 is still open. The solo server was left running.');
+}
 async function stop(expected=null) {
   const owner=active();
   if(!owner)return;
   if(expected&&expected.id!==owner.id)throw Error('The server changed. The new process was left alone.');
-  withoutGame('stopping the server');
+  if(expected)await waitForExit();
+  else withoutGame('stopping the server');
   const status=await empty(owner);
+  withoutGame('stopping the server');
+  if(active()?.id!==owner.id)throw Error('The server instance changed during logout.');
   if(!['ready','stopping'].includes(status.state))throw Error('Server is still starting. Wait until it is ready.');
   message('Saving the world and verifying a backup…','saving');
   if(status.state==='ready') {
@@ -307,8 +319,9 @@ async function run() {
       withoutGame('recovery');
       const last=fileIfPresent(p.status);
       assert.equal(endpoints(-1,!coop&&!lab&&last?.id===o.id&&last.parallelSolo===true).length,0,'Ports are occupied');
-      validateForStart(p);checkWorld(p.world,{allowNew:false});
-      snapshot(p,'recovery',o);
+      const lost=o.worldKey?selector.library().resolve(o.worldKey):p;
+      validateForStart(lost);checkWorld(lost.world,{allowNew:false});
+      snapshot(lost,'recovery',o);
       assert.equal(read(p.lock).id,o.id);
       fs.renameSync(p.lock,p.lock+'.recovered-'+stamp());
       return 'The interrupted save was preserved. Inspect the recovery copy and the previous verified backup before playing.';
@@ -316,7 +329,7 @@ async function run() {
     default:throw Error('Unknown command. Use play, check, status, start, stop, restart, backup, list, verify, restore or recover.');
   }
 }
-module.exports={startProcess};
+module.exports={startProcess,waitForExit};
 if(require.main===module)run().then(result=>message(result,'done')).catch(e=>{
   try {fs.appendFileSync(log,new Date().toISOString()+' '+(e.stack||e)+'\n');message(e.message||String(e),'error');}
   catch{console.error(e.message||e);}

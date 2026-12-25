@@ -39,10 +39,10 @@ internal abstract class GamePage : UserControl {
         RenderOptions.SetBitmapScalingMode(viewport,BitmapScalingMode.HighQuality);
         layer.Children.Add(viewport);Content=layer;
     }
-    internal void LayoutForGame(MenuFrame frame,double sx,double sy){
+    internal virtual void LayoutForGame(MenuFrame frame,double sx,double sy){
         if(Passive)return;
         bool native=this is ClientMenu;
-        layer.Background=this is PlayMenu or MultiplayerMenu?Brushes.Transparent:
+        layer.Background=this is PlayMenu or MultiplayerMenu or SoloMenu or WorldLoading or WorldEditor or SoloReady or SoloBackups?Brushes.Transparent:
             Paint(native?"#82000000":"#88000000");
         double fit=Math.Min((frame.Width-24d)/DesignW,(frame.Height-24d)/DesignH);
         double scale=Math.Min(Math.Max(native ? .90 : .87,frame.StageScale),Math.Max(.1,fit));
@@ -250,39 +250,45 @@ internal sealed class SessionDisplay(string path,string history):IDisposable {
     }
 }
 
-// The chooser owns navigation only. The December client still performs
-// character selection, creation and Join Game after the list is ready.
-internal sealed class PlayFlow(Func<MultiplayerMenu.Row?,Task> select,Action changed,Action quit,Action? opened=null){
+// The title page has distinct routes for local saves and network servers.
+internal sealed class PlayFlow(WorldService worlds,Func<MultiplayerMenu.Row,Task> select,Action changed,Action quit,Action? opened=null){
     internal bool AtHome{get;private set;}=true;
     bool? openBrowser;
+    SavedWorld? confirmation;
+    // The original Join button can finish a solo entry as well as a
+    // multiplayer one. Keep the chosen slot through that last request.
+    internal WorldLoading Loading(string? pending,string survivor){
+        if(pending!=null)return new(pending,survivor);
+        if(confirmation!=null)return new(confirmation.Name,confirmation.Survivor);
+        return new("JOINING GAME","",multiplayer:true);
+    }
     internal GamePage Next(){
-        if(!AtHome)return new MenuNavigation(ChooseBrowser,home:()=>ShowHome(null));
+        if(!AtHome)return confirmation!=null?new SoloReady(confirmation,()=>ShowHome(null)):new MenuNavigation(ChooseBrowser,home:()=>ShowHome(null));
         PlayMenu? page=null;
-        page=new PlayMenu(()=>_=Solo(page!),()=>Servers(page!,false),quit:quit);
+        page=new PlayMenu(()=>Solo(page!),()=>Servers(page!,false),quit:quit);
         page.Closing+=(_,_)=>AtHome=false;
         return page;
     }
-    // Escape on the title page and a successful choice both return to
-    // the original screen. Recreating the renderer retains the last page.
+    // Recreating the renderer retains the selected navigation mode.
     internal void Opening(GameSurface surface){
         if(surface.Root is not PlayMenu page)return;
         if(openBrowser is bool add){openBrowser=null;Servers(page,add);}
     }
     internal event Action? Navigate;
     void ShowHome(bool? add){
-        AtHome=true;openBrowser=add;
+        AtHome=true;openBrowser=add;confirmation=null;
         Navigate?.Invoke();
     }
     void ChooseBrowser(bool add)=>ShowHome(add);
-    async Task Solo(PlayMenu page){
+    void Solo(PlayMenu page){
         if(page.Ended||page.Host?.Current!=page)return;
-        page.Waiting(true,"Loading your survivor…");
-        try{
-            await select(null);
-            if(!page.Ended)page.Close();
-        }catch(Exception e){
-            if(!page.Ended)page.Waiting(false,e is IOException?e.Message:"Could not load Single Player. Try again.",true);
-        }
+        var list=new SoloMenu(worlds,page.Art);
+        list.Closed+=(_,_)=>{
+            if(page.Ended||list.Confirmation==null)return;
+            confirmation=list.Confirmation;page.Close();
+        };
+        page.Host.Push(list);
+        _=list.Open();
     }
     void Servers(PlayMenu page,bool add){
         if(page.Ended||page.Host?.Current!=page)return;
