@@ -3,10 +3,10 @@ using System.Windows.Media.Imaging;
 using System.Globalization;
 namespace Survival;
 internal class Shell:Window {
-    protected static SolidColorBrush Paint(string hex){
+    internal static SolidColorBrush Paint(string hex){
         var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));b.Freeze();return b;
     }
-    protected static readonly Brush Gold=Paint("#F6B956"),Ink=Paint("#0F181B"),TextColor=Paint("#F6F5ED"),Muted=Paint("#ABBDBC"),
+    internal static readonly Brush Gold=Paint("#F6B956"),Ink=Paint("#0F181B"),TextColor=Paint("#F6F5ED"),Muted=Paint("#ABBDBC"),
         PanelColor=Paint("#182428"),Clear=Brushes.Transparent,Line=Paint("#334346"),Green=Paint("#83DEBA"),Error=Paint("#FFAF94");
     protected Shell(double w,double h) {
         Title="Z1 Survival Launcher";Background=Ink;Foreground=TextColor;FontFamily=new FontFamily("Segoe UI");FontSize=14;
@@ -23,36 +23,36 @@ internal class Shell:Window {
         }
         Content=page;
     }
-    protected static T Gap<T>(T el,double t=0,double b=0,double l=0,double r=0) where T:FrameworkElement {
+    internal static T Gap<T>(T el,double t=0,double b=0,double l=0,double r=0) where T:FrameworkElement {
         el.Margin=new Thickness(l,t,r,b);return el;
     }
-    protected static TextBlock Text(string text,double size=14,Brush? color=null,bool bold=false) =>
+    internal static TextBlock Text(string text,double size=14,Brush? color=null,bool bold=false) =>
         new() {Text=text,FontSize=size,Foreground=color??TextColor,FontFamily=new FontFamily(bold?"Segoe UI Semibold":"Segoe UI"),TextWrapping=TextWrapping.Wrap};
-    protected static TextBlock LabelOf(string text) => Text(text.ToUpperInvariant(),11.7,Muted,true);
-    protected static Button ButtonOf(string label,Action action,bool primary=false){
+    internal static TextBlock LabelOf(string text) => Text(text.ToUpperInvariant(),11.7,Muted,true);
+    internal static Button ButtonOf(string label,Action action,bool primary=false){
         var b=new Button{Content=label};
         if(primary)Accent(b,true);
         b.Click+=(_,_)=>action();return b;
     }
-    protected static void Accent(Button b,bool on) {
+    internal static void Accent(Button b,bool on) {
         b.Background=on?Gold:Paint("#243235");b.BorderBrush=on?Gold:Paint("#3A4C4F");b.Foreground=on?Ink:TextColor;
     }
-    protected static Border Card(UIElement child,double padding=15)=>new(){
+    internal static Border Card(UIElement child,double padding=15)=>new(){
         Background=PanelColor,BorderBrush=Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(padding),Child=child};
-    protected static StackPanel Stack(params UIElement[] elements) {
+    internal static StackPanel Stack(params UIElement[] elements) {
         var box=new StackPanel();foreach(var el in elements)box.Children.Add(el);return box;
     }
-    protected static UniformGrid Across(params FrameworkElement[] controls){
+    internal static UniformGrid Across(params FrameworkElement[] controls){
         var panel=new UniformGrid{Rows=1};
         for(int i=0;i<controls.Length;i++)panel.Children.Add(Gap(controls[i],l:i==0?0:4,r:i==controls.Length-1?0:4));
         return panel;
     }
-    protected static Grid Pair(FrameworkElement a,FrameworkElement b,double width=0,bool first=false) {
+    internal static Grid Pair(FrameworkElement a,FrameworkElement b,double width=0,bool first=false) {
         var host=new Grid();var star=new GridLength(1,GridUnitType.Star);var fixedLength=width>0?new GridLength(width):GridLength.Auto;
         host.ColumnDefinitions.Add(new ColumnDefinition{Width=first?fixedLength:star});host.ColumnDefinitions.Add(new ColumnDefinition{Width=first?star:fixedLength});
         Grid.SetColumn(a,0);Grid.SetColumn(b,1);host.Children.Add(a);host.Children.Add(b);return host;
     }
-    protected static Grid Hero(string subtitle,double height=146,string heading="H1Z1",string eyebrow="Z 1     /     S U R V I V A L") {
+    internal static Grid Hero(string subtitle,double height=146,string heading="H1Z1",string eyebrow="Z 1     /     S U R V I V A L") {
         var panel=new Grid{Height=height,ClipToBounds=true};
         panel.Children.Add(new Ridge());
         var logo=Text(heading,height>125?57:43);logo.FontFamily=new FontFamily("Impact");
@@ -60,11 +60,11 @@ internal class Shell:Window {
         box.VerticalAlignment=VerticalAlignment.Center;box.HorizontalAlignment=HorizontalAlignment.Left;box.Margin=new Thickness(25,0,0,1);
         panel.Children.Add(box);return panel;
     }
-    protected static DispatcherTimer Clock(int ms,Action action) {
+    internal static DispatcherTimer Clock(int ms,Action action) {
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(ms)};timer.Tick+=(_,_)=>action();timer.Start();return timer;
     }
     protected void Note(TextBlock where,string text,bool error=false) {where.Foreground=error?Error:Muted;where.Text=text;where.ToolTip=text;}
-    protected static string LocalDate(string key) {
+    internal static string LocalDate(string key) {
         if(DateTime.TryParseExact(key[..Math.Min(key.Length,24)],"yyyy-MM-dd'T'HH-mm-ss-fff'Z'",CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out var dt))
             return dt.ToLocalTime().ToString("MMM d, yyyy   ·   h:mm:ss tt");
         return key;
@@ -74,7 +74,7 @@ internal class Shell:Window {
         var size=WindowStyle==WindowStyle.None?new Size(Width,Height):new Size(Width-16,Height-39);
         page.Measure(size);page.Arrange(new Rect(size));page.UpdateLayout();
         var target=new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
-        var under=new DrawingVisual();using(var dc=under.RenderOpen()){dc.DrawRectangle(this is ClientMenu?Brushes.Transparent:Ink,null,new Rect(size));}
+        var under=new DrawingVisual();using(var dc=under.RenderOpen()){dc.DrawRectangle(Ink,null,new Rect(size));}
         target.Render(under);target.Render(page);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(target));using var output=File.Create(file);png.Save(output);
     }

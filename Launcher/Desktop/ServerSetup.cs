@@ -147,16 +147,20 @@ PLAY
 Open Z1 Survival Launcher and click Launch Game. Pick your world in the
 H1Z1 main menu. You do not need to host a server to play on your own.
 
-• Single player starts your persistent world on this PC. No friend or host
+• Single Player starts your persistent world on this PC. No friend or host
   needs to be online. Keep Steam signed in for the original client.
-• Choose My private server when hosting. Choose a saved name to join a friend.
-  The number next to each name is the in-world count and capacity.
+• Choose Multiplayer. Select My private server to play on your own host,
+  or choose a saved name to join a friend. Click Select Server. Players
+  shows the number in the world and the server capacity.
 • Create or select your survivor, then click Join Game. Allow time for Z1 to load.
   During a rush of joins, wait for the countdown on the server row to finish.
   The host accepts five new sessions per minute. See Max players below.
   If the client closes, keep the launcher open until it finishes saving.
 • Exit through H1Z1 before switching worlds. Solo shuts down after saving.
   A private host stays online until its owner clicks Stop host.
+• Click Main Menu on the survivor screen to return to the title. Exclusive
+  fullscreen uses borderless mode during play to keep menus visible.
+  The prior display mode is restored on exit unless you changed it.
 
 HOST A PRIVATE WORLD
 Choose Host Server, then Network setup. If several local IPs appear,
@@ -185,17 +189,16 @@ players who are connected. The limit is separate from saved characters.
 See HOW TO HOST.txt for firewall, provider and connection checks.
 
 JOIN A FRIEND
-Only the host forwards a port. Select Add Server in the H1Z1 main menu.
+In H1Z1 choose Multiplayer > Add Server. Only the host forwards a port.
 Enter the host IP with or without :31117. The server name is optional.
 On the same LAN use their local IP. Choose Add Server to save the address.
-Open servers need no approval. A padlock in Saved Servers (F7) or [PW] on
-the original list indicates a password. Enter it in the prompt and choose
-Unlock. Never use a Steam password. For later visits use F7 > Enter Password.
-Edit an IP if it changes. To recover a survivor, ask the host to stop the
-server and use Players > Copy recovery code. In F7 > Edit or Add Server,
-choose Paste beside the IP and save. Keep that code private.
-Return with F7 and select the server and survivor in H1Z1. Select Join Game.
-If exclusive full-screen hides the controls, use Windowed in game settings.
+A padlock means a password is required. Enter it on the Multiplayer page
+and choose Unlock. Never use your Steam password. For later visits select
+the server and choose Enter Password or Select Server.
+Choose your survivor or create one, then select Join Game in H1Z1.
+To recover a survivor, ask the host to stop the server and use Players >
+Copy recovery code. Under Multiplayer > Edit or Add Server, choose Paste
+beside the IP and save. Keep that code private.
 
 UPDATES
 The launcher checks GitHub before play. Choose Update and restart or Later.

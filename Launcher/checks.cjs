@@ -8,22 +8,27 @@ const {validateExe,readManifest}=require('../Tools/verify-client.cjs');
 const working=path.join(root,'Client','Working');
 const node=path.join(root,'Dependencies','node-v24.24.0-win-x64','node.exe');
 const system=path.join(process.env.SystemRoot,'System32');
-const expected=['127.0.0.1:1115','127.0.0.1:1117','[::1]:1115','[::1]:1117'].sort();
+// An on-demand solo world can coexist with the private host. Never
+// change the host's listeners or expose either pair to the network.
+const gamePorts=(parallelSolo=false)=>parallelSolo?{login:12115,zone:12117}:{login:1115,zone:1117};
 const named=(name,args)=>execFileSync(path.join(system,name),args,{encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:16*1024*1024});
 function tasks(exe) {
   assert(['H1Z1.exe','steam.exe'].includes(exe));
   return named('tasklist.exe',['/FI','IMAGENAME eq '+exe,'/NH','/FO','CSV']).split(/\r?\n/)
     .filter(l=>l.toLowerCase().startsWith('"'+exe.toLowerCase()+'","')).map(l=>Number(l.split('"')[3]));
 }
-function endpoints(pid) {
+function endpoints(pid,parallelSolo=false) {
+  const {login,zone}=gamePorts(parallelSolo);
   return named('netstat.exe',['-ano']).split(/\r?\n/).map(l=>l.trim().split(/\s+/))
-    .filter(v=>v[0]==='UDP' && (Number(v.at(-1))===pid || /:(1115|1117)$/.test(v[1])))
+    .filter(v=>v[0]==='UDP' && (Number(v.at(-1))===pid || v[1]?.endsWith(':'+login) || v[1]?.endsWith(':'+zone)))
     .map(v=>[v[1],Number(v.at(-1))]);
 }
-function socketCheck(pid,allowPending=false,coop=false) {
-  const rows=endpoints(pid).filter(([addr,owner])=>!coop||owner!==pid||!/^127\.0\.0\.1:\d+$/.test(addr)||expected.includes(addr));
+function socketCheck(pid,allowPending=false,coop=false,parallelSolo=false) {
+  const {login,zone}=gamePorts(parallelSolo);
+  const expected=[login,zone].flatMap(n=>['127.0.0.1:'+n,'[::1]:'+n]).sort();
+  const rows=endpoints(pid,parallelSolo).filter(([addr,owner])=>!coop||owner!==pid||!/^127\.0\.0\.1:\d+$/.test(addr)||expected.includes(addr));
   if(rows.some(([addr,owner])=>owner!==pid||!expected.includes(addr)))
-    throw Error('A local port is in use or a listener is outside loopback. Check UDP 1115 and 1117. '+JSON.stringify(rows));
+    throw Error('A local port is in use or a listener is outside loopback. Check UDP '+login+' and '+zone+'. '+JSON.stringify(rows));
   if(allowPending && rows.length!==4)return false;
   assert.deepEqual(rows.map(v=>v[0]).sort(),expected,'Login and zone sockets are not both ready');
   return true;
@@ -89,4 +94,4 @@ function checkClient(workingDir=working) {
 function checkSteam() {
   if(!tasks('steam.exe').length)throw Error('Open Steam and sign in to the account that owns Just Survive, then choose Launch Game.');
 }
-module.exports={working,node,tasks,endpoints,socketCheck,checkRuntime,checkConfig,checkClient,checkSteam};
+module.exports={gamePorts,working,node,tasks,endpoints,socketCheck,checkRuntime,checkConfig,checkClient,checkSteam};

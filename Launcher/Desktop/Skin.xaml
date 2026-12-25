@@ -199,6 +199,9 @@
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="MenuAction" TargetType="Button" BasedOn="{StaticResource MenuLarge}">
+    <Setter Property="Height" Value="34"/><Setter Property="FontSize" Value="15"/>
+  </Style>
   <Style x:Key="MenuField" TargetType="Control">
     <Setter Property="FontFamily" Value="{DynamicResource MainType}"/><Setter Property="FontWeight" Value="Bold"/>
     <Setter Property="FontSize" Value="16"/><Setter Property="Height" Value="26"/>
@@ -313,7 +316,7 @@
         <TextBlock Style="{StaticResource MenuValue}" Text="{Binding Name}" ToolTip="{Binding Name}"/>
       </Border>
       <Border Grid.Column="2" Style="{StaticResource MenuCell}">
-        <TextBlock Style="{StaticResource MenuValue}" Text="{Binding Data.Address}"/>
+        <TextBlock Style="{StaticResource MenuValue}" Text="{Binding Address}"/>
       </Border>
       <Border Grid.Column="3" Style="{StaticResource MenuCell}" ToolTip="{Binding Status}">
         <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Status}"/></Viewbox>

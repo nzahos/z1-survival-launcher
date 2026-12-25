@@ -1,7 +1,6 @@
 using System.Windows.Controls.Primitives;
 namespace Survival;
 internal record Receipt(string Text,string Stage,long At,string Command,string Log);
-internal record Lease(string Id,int Pid,string Mode);
 
 internal sealed class Dashboard:Shell {
     readonly TextBlock status=Text("",14,Muted),head=Text("",22,TextColor,true);

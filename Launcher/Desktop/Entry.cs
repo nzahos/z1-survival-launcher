@@ -144,22 +144,23 @@ internal static class Entry {
         var forwarded=new Dashboard();forwarded.ExampleHost(true);forwarded.Preview(Path.Combine(files,"internet.png"));
         new HostPasswordWindow(false).Preview(Path.Combine(files,"set-password.png"));
         new HostPasswordWindow(true).Preview(Path.Combine(files,"change-password.png"));
-        new EnterPasswordWindow(new Bookmark("Pleasant Valley","192.168.1.21"),CancellationToken.None,
+        new ServerPassword(new Bookmark("Pleasant Valley","192.168.1.21"),CancellationToken.None,
             (_,_)=>Task.CompletedTask).Preview(Path.Combine(files,"password.png"));
-        new ServerButton(_=>{}).Preview(Path.Combine(files,"server-button.png"));
+        new PlayMenu(()=>{},()=>{}).Preview(Path.Combine(files,"play-menu.png"));
+        new MenuNavigation(_=>{}).Preview(Path.Combine(files,"server-button.png"));
         new FriendsWindow("192.168.1.25",false,true).Preview(Path.Combine(files,"friends.png"));
         new NetworkWindow("192.168.1.25",null).Preview(Path.Combine(files,"network-lan.png"));
         new NetworkWindow("192.168.1.25","203.0.113.27").Preview(Path.Combine(files,"network.png"));
         new RestoreWindow("Solo world",["2020-01-01T10-30-00-000Z-12345678-shutdown"]).Preview(Path.Combine(files,"restore.png"));
         new UpgradeWindow("1.6.0").Preview(Path.Combine(files,"updates.png"));
         new InstallWindow().Preview(Path.Combine(files,"setup.png"));
-        new ServersWindow().Preview(Path.Combine(files,"empty-servers.png"));
-        var directory=new ServersWindow();directory.Example();directory.Preview(Path.Combine(files,"servers.png"));
-        new EditServerWindow().Preview(Path.Combine(files,"edit.png"));
+        new MultiplayerMenu().Preview(Path.Combine(files,"empty-servers.png"));
+        var directory=new MultiplayerMenu();directory.Example();directory.Preview(Path.Combine(files,"servers.png"));
+        new ServerDetails().Preview(Path.Combine(files,"edit.png"));
         new GraphicsWindow().Preview(Path.Combine(files,"graphics.png"));
         var data=Files.Read<MenuData>(Path.Combine(Files.State("lab"),"menu.json"))!;
-        new ToolsWindow(new Sim(data)).Preview(Path.Combine(files,"tools.png"));
+        new AdminTools(new Sim(data)).Preview(Path.Combine(files,"tools.png"));
         var fixture=Files.Read<SettingsData>(Path.Combine(Files.State("lab"),"settings.json"));
-        if(fixture!=null)new SettingsWindow(new Sim(data),"player",data.Server,fixture).Examples(files);
+        if(fixture!=null)new AdminSettings(new Sim(data),"player",data.Server,fixture).Examples(files);
     }
 }

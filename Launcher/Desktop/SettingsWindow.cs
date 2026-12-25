@@ -1,10 +1,11 @@
 using System.Globalization;
 using System.Windows.Input;
+using static Survival.Shell;
 namespace Survival;
 
 // The server owns the schema and validates the complete batch independently.
 // Keep the draft local until the administrator reviews a diff and applies it.
-internal sealed class SettingsWindow:Shell {
+internal sealed class AdminSettings:GamePage {
     const string Quick="Quick controls";
     readonly ITools link;
     readonly string who,server;
@@ -55,14 +56,14 @@ internal sealed class SettingsWindow:Shell {
             value.Rows.Where((r,i)=>i!=r.Index||string.IsNullOrEmpty(r.Group)||r.Name==null||r.Help==null||r.Value==null||
                 r.Standard==null||r.Unit==null||r.Kind is not ("toggle" or "number" or "text" or "choice")||
                 r.Kind=="number"&&(r.Min==null||r.Max==null||r.Min>r.Max||r.Step<=0)||
-                r.Kind=="choice"&&(r.Choices==null||r.Labels==null||r.Labels.Length!=r.Choices.Length)).Any())
+                r.Kind=="choice"&&(r.Choices==null||r.Labels==null||r.Choices.Length==0||r.Labels.Length!=r.Choices.Length)).Any())
             throw new InvalidDataException("This host sent incompatible settings. Update both launchers.");
     }
-    bool Allowed()=>Permissions.Current(link)?.Id==who&&link.Roster?.Server==server;
-    public SettingsWindow(ITools tools,string character,string instance,SettingsData settings):base(994,792){
+    bool Allowed()=>!Ended&&Permissions.Current(link)?.Id==who&&link.Roster?.Server==server;
+    public AdminSettings(ITools tools,string character,string instance,SettingsData settings):base(994,792){
         link=tools;who=character;server=instance;
         if(!Allowed())throw new InvalidOperationException("Admin mode ended.");
-        Check(settings);data=settings;Topmost=true;ShowInTaskbar=false;Title="Z1 Survival  /  Server settings";
+        Check(settings);data=settings;
         undo=Small("Undo last apply",()=>Restore(true),119);
         undo.ToolTip="Review the settings from before the last saved change.";
         defaults=Small("All defaults",()=>Restore(false),101);
@@ -97,7 +98,7 @@ internal sealed class SettingsWindow:Shell {
         SetBody(Gap(Stack(top,Gap(content,15,13),bar),17,15,22,22));
         PreviewKeyDown+=(_,e)=>{
             if(e.Key==Key.Escape||e.Key==Key.F8){
-                e.Handled=true;
+                e.Handled=true;if(e.IsRepeat)return;
                 if(review&&e.Key==Key.Escape){review=false;ShowList(true);}
                 else Leave(e.Key==Key.F8);
             }
@@ -199,9 +200,18 @@ internal sealed class SettingsWindow:Shell {
         }
         if(row.Kind=="choice"){
             var choices=row.Choices!;
-            var box=new ComboBox{ItemsSource=row.Labels,SelectedIndex=Array.IndexOf(choices,initial),Width=193,Height=38};
-            box.SelectionChanged+=(_,_)=>{if(box.SelectedIndex>=0)Change(row,choices[box.SelectedIndex]);};
-            return box;
+            // Inline choices keep every setting inside the client surface.
+            int index=Math.Max(0,Array.IndexOf(choices,initial));
+            var label=Text(row.Labels![index],13,TextColor,true);
+            label.TextAlignment=TextAlignment.Center;label.Width=148;label.VerticalAlignment=VerticalAlignment.Center;
+            void Switch(int direction){
+                index=(index+direction+choices.Length)%choices.Length;
+                label.Text=row.Labels![index];Change(row,choices[index]);
+            }
+            var prev=Small("‹",()=>Switch(-1),32);var next=Small("›",()=>Switch(1),32);
+            System.Windows.Automation.AutomationProperties.SetName(prev,"Previous "+row.Name);
+            System.Windows.Automation.AutomationProperties.SetName(next,"Next "+row.Name);
+            return LineOf(prev,Gap(label,l:4,r:4),next);
         }
         if(row.Kind=="text"){
             var field=new TextBox{Text=initial,Width=236,MaxLength=120,ToolTip=row.Help};

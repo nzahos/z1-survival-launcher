@@ -31,9 +31,9 @@ internal static class ComponentChecks {
         Require(Depot.Rows.All(r=>!Path.IsPathRooted(r.Name)&&!r.Name.Split('\\').Contains("..")),"Invalid game path.");
         using var guide=new StreamReader(assembly.GetManifestResourceStream("files/HOW TO HOST.txt")!);
         var instructions=guide.ReadToEnd();
-        Require(instructions.Contains("TCP 31117")&&instructions.Contains("Copy public IP")&&instructions.Contains("F7")&&
+        Require(instructions.Contains("TCP 31117")&&instructions.Contains("Copy public IP")&&instructions.Contains("Multiplayer → Add Server")&&instructions.Contains("Single Player")&&
             instructions.Contains("Leave UDP 1115, 1117 and 1125 closed")&&instructions.Contains("/admin"),"Hosting instructions incomplete");
-        Require(Guide.Text.Contains(Depot.Command)&&Guide.Text.Contains("F7")&&Guide.Text.Contains("F8"),"Guide missing.");
+        Require(Guide.Text.Contains(Depot.Command)&&Guide.Text.Contains("Multiplayer > Add Server")&&Guide.Text.Contains("Single Player")&&Guide.Text.Contains("F8"),"Guide missing.");
     }
     sealed class TestTools:ITools {
         public string Slot=>"guest1";

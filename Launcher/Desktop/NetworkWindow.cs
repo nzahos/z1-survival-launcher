@@ -89,7 +89,7 @@ internal sealed class NetworkWindow:Shell {
         address.IsEnabled=outside&&!locked;
         find.IsEnabled=outside&&!locked&&!query;
         Note(status,locked?"Stop the host before changing the network or shared IP.":
-            outside?"Start the host after applying this setup. Copy public IP shares the address friends enter in F7.":
+            outside?"Start the host after applying this setup. Copy public IP shares the address friends enter under Multiplayer → Add Server.":
             "Remove any previous forwarding rule if you no longer need it.");
     }
     async Task Lookup(){

@@ -7,7 +7,6 @@ internal static class Native {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd,uint msg,IntPtr first,string value,uint flags,uint ms,out IntPtr result);
     [DllImport("user32.dll",SetLastError=true)] internal static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
     [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr window,int id);
-    [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr window);
     internal static bool BelongsTo(IntPtr hwnd,int process) => hwnd!=IntPtr.Zero&&GetWindowThreadProcessId(hwnd,out uint id)!=0&&id==process;
     internal static void Caption(Process game){
         var hwnd=game.MainWindowHandle;
@@ -18,7 +17,7 @@ internal static class Native {
     }
 }
 internal sealed class GameSession {
-    const int Hotkey=0x5A18,BrowserKey=0x5A17;
+    const int Hotkey=0x5A18;
     readonly string mode;
     readonly ITools link;
     readonly string logfile;
@@ -26,10 +25,10 @@ internal sealed class GameSession {
     Process? game;
     HwndSource? source;
     DispatcherTimer? timer;
-    ToolsWindow? tools;
-    ServersWindow? browser;
-    ServerButton? serverButton;
-    bool f7;
+    GameSurface? surface;
+    PlayFlow? flow;
+    SessionDisplay? display;
+    long retryAt;
     bool keyActive,done,captionVerified,failedHotkey;
     long nextCheck;
     readonly TaskCompletionSource<int> exit=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -64,12 +63,23 @@ internal sealed class GameSession {
             Log("Using the plain menu buttons. Could not read the December UI sheet.");
         try{before=GraphicsStore.Live.Capture("Before play");}catch(Exception e){Log("Graphics history: "+e.Message);}
         var spec=LaunchSettings(link is NativeSession);
+        if(link is NativeSession session){
+            flow=new PlayFlow(row=>row==null?session.ChooseSolo():row.Local?session.ChooseHost():session.ChooseSaved(row.Data,row.Info),
+                session.Changed,Quit,()=>Log("Multiplayer page embedded."));
+            flow.Navigate+=Navigate;
+        }
         // A message-only window handles hotkeys while our game is in
         // front. No keyboard hook, game code injection, or client patch.
         source=new HwndSource(new HwndSourceParameters("H1Z1"){ParentWindow=new IntPtr(-3),Width=0,Height=0,WindowStyle=0});
         source.AddHook(Hot);
-        try {game=Process.Start(spec)??throw new Exception("Windows did not start the game.");}
-        catch{source.Dispose();throw;}
+        try{
+            if(flow!=null){
+                display=new SessionDisplay(Path.Combine(Files.Work,"UserOptions.ini"),Path.Combine(Files.State("solo"),"Graphics"));
+                display.Begin();
+                if(display.Applied)Log("Using borderless fullscreen for the embedded menu.");
+            }
+            game=Process.Start(spec)??throw new Exception("Windows did not start the game.");
+        }catch{source.Dispose();RestoreDisplay();throw;}
         Log("Process "+game.Id+" started. Just Survive 295110, matching child app and game IDs, "+(link is NativeSession?"native menu.":"lab or direct server."));
         try{Files.Write(Path.Combine(Files.State(mode),"game-"+link.Slot+".json"),new {pid=game.Id,monitor=Environment.ProcessId,began=Files.Now});}catch(Exception ex){Log(ex.Message);}
         timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(130)};
@@ -84,101 +94,77 @@ internal sealed class GameSession {
             if(!keyActive&&!failedHotkey){Log("F8 in use by another application.");failedHotkey=true;}
         }
     }
-    void BrowseKey(bool on){
-        if(source==null||f7==on)return;
-        if(!on){Native.UnregisterHotKey(source.Handle,BrowserKey);f7=false;}
-        else f7=Native.RegisterHotKey(source.Handle,BrowserKey,0x4000,0x76);
+    void RestoreDisplay(){
+        try{display?.Dispose();}catch(Exception e){Log("Restore display mode: "+e.Message);}
+    }
+    void Quit(){
+        try{
+            if(!done&&game!=null&&!game.HasExited&&Native.BelongsTo(game.MainWindowHandle,game.Id)&&game.CloseMainWindow())
+                surface?.Root?.Close();
+        }catch(Exception ex){Log("Close game: "+ex.Message);}
+    }
+    void Navigate(){
+        if(done||game==null||link is not NativeSession {AtMenu:true})return;
+        // Do not pull a full page into the small survivor-screen button.
+        // Finish this input event, then lay it out across the client.
+        var dock=surface;
+        source?.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(()=>{
+            if(surface!=dock||dock?.Root is not MenuNavigation)return;
+            Drop();Tick();
+        }));
+    }
+    void Drop(){
+        var old=surface;surface=null;
+        try{old?.Dispose();}catch(Exception ex){Log("Release menu: "+ex.Message);}
+    }
+    void Finish(){
+        done=true;timer?.Stop();Key(false);Drop();source?.Dispose();
+        RestoreDisplay();
+        try{Log(GraphicsStore.Diff(before,GraphicsStore.Live.Capture("After exit")));}catch(Exception e){Log("Graphics history: "+e.Message);}
+        int code=game!.ExitCode;Log("Client closed with exit code "+code+".");game.Dispose();exit.TrySetResult(code);
     }
     void Tick(){
         if(done||game==null)return;
         try{
-            if(game.HasExited){
-                done=true;timer?.Stop();Key(false);BrowseKey(false);tools?.Close();browser?.Dismiss();serverButton?.Close();source?.Dispose();
-                try{Log(GraphicsStore.Diff(before,GraphicsStore.Live.Capture("After exit")));}catch(Exception e){Log("Graphics history: "+e.Message);}
-                int code=game.ExitCode;Log("Client closed with exit code "+code+".");game.Dispose();exit.TrySetResult(code);return;
-            }
+            if(game.HasExited){Finish();return;}
             if(Files.Now>=nextCheck) {
                 game.Refresh();
                 Native.Caption(game);
                 nextCheck=Files.Now+700;
                 if(!captionVerified&&game.MainWindowTitle=="H1Z1"){Log("Window title verified.");captionVerified=true;}
             }
-            tools?.RefreshAccess();
-            bool front=Native.BelongsTo(Native.GetForegroundWindow(),game.Id);
-            bool hot=front&&tools==null&&browser==null;
+            var parent=game.MainWindowHandle;
+            var front=Native.GetForegroundWindow();
+            bool active=Native.BelongsTo(parent,game.Id)&&(front==parent||front==surface?.Handle);
             bool menu=link is NativeSession {AtMenu:true};
-            BrowseKey(hot&&menu);
-            bool buttonFocused=serverButton!=null&&serverButton.Handle==Native.GetForegroundWindow();
-            ShowServerButton(menu&&(hot||buttonFocused)&&browser==null&&tools==null);
-            if(browser!=null&&(!menu||MenuFrame.Read(game.MainWindowHandle) is not MenuFrame area||
-               browser.ParentHandle!=game.MainWindowHandle||!browser.Place(area)))browser.Dismiss();
-            Key(hot&&Permissions.Current(link)!=null);
-        }catch(Exception e){Log("Window check: "+e.Message);Key(false);BrowseKey(false);}
-    }
-    void ShowServerButton(bool show){
-        if(!show||game==null){
-            if(serverButton?.IsVisible==true)serverButton.Hide();
-            return;
+            if(surface?.Root is AdminTools tools)tools.RefreshAccess();
+            if(surface!=null&&(surface.Closed||surface.ParentHandle!=parent||menu!=(surface.Root is ClientMenu)))Drop();
+            Key(active&&!menu&&surface==null&&Permissions.Current(link)!=null&&link.Menu!=null);
+            if(!active||Files.Now<retryAt||MenuFrame.Read(parent) is not MenuFrame frame)return;
+            if(surface!=null&&!surface.Place(frame))Drop();
+            if(menu&&surface==null&&flow!=null){
+                var page=flow.Next();
+                surface=new GameSurface(parent,frame,page);
+                flow.Opening(surface);
+                Log((page is PlayMenu?"Play menu":"Survivor navigation")+" embedded. "+frame.Width+"x"+frame.Height+".");
+            }
+        }catch(Exception e){
+            Key(false);Drop();
+            if(Files.Now>=retryAt){Log("Window check: "+e.Message);retryAt=Files.Now+1800;}
         }
-        var hwnd=game.MainWindowHandle;
-        if(!Native.BelongsTo(hwnd,game.Id)||MenuFrame.Read(hwnd) is not MenuFrame area){
-            if(serverButton?.IsVisible==true)serverButton.Hide();
-            return;
-        }
-        if(serverButton!=null&&serverButton.ParentHandle!=hwnd)serverButton.Close();
-        if(serverButton==null){
-            var created=new ServerButton(OpenServers);
-            created.Closed+=(_,_)=>{if(serverButton==created)serverButton=null;};
-            serverButton=created;
-        }
-        serverButton.Attach(hwnd,area);
-        if(!serverButton.IsVisible)serverButton.Show();
-    }
-    void OpenServers(bool add=false){
-        if(game==null||done||game.HasExited||tools!=null||browser!=null||link is not NativeSession {AtMenu:true} session)return;
-        var front=Native.GetForegroundWindow();
-        if(!Native.BelongsTo(front,game.Id)&&front!=serverButton?.Handle)return;
-        var hwnd=game.MainWindowHandle;
-        if(!Native.BelongsTo(hwnd,game.Id))return;
-        Key(false);BrowseKey(false);
-        try{
-            ShowServerButton(false);
-            if(MenuFrame.Read(hwnd) is not MenuFrame area)return;
-            var panel=new ServersWindow(add);
-            panel.Attach(hwnd,area);
-            browser=panel;
-            panel.Closed+=(_,_)=>{
-                browser=null;
-                if(done||game.HasExited)return;
-                // A list replacement can reset the selected character.
-                // Only send one if a bookmark or server grant changed.
-                if(panel.DirectoryChanged)session.Changed();
-                var active=Native.GetForegroundWindow();
-                if((Native.BelongsTo(active,Environment.ProcessId)||Native.BelongsTo(active,game.Id))&&Native.BelongsTo(game.MainWindowHandle,game.Id))
-                    Native.SetForegroundWindow(game.MainWindowHandle);
-            };
-            panel.Show();if(panel.IsVisible)panel.Activate();Log("Main menu server browser opened.");
-        }catch(Exception e){browser?.Dismiss();browser=null;Log("Servers: "+e.Message);}
     }
     IntPtr Hot(IntPtr hwnd,int message,IntPtr id,IntPtr data,ref bool handled) {
-        if(message==0x0312&&id.ToInt32()==BrowserKey){
-            handled=true;
-            OpenServers();
-            return IntPtr.Zero;
-        }
         if(message!=0x0312||id.ToInt32()!=Hotkey)return IntPtr.Zero;
         handled=true;
-        if(game==null||done||!Native.BelongsTo(Native.GetForegroundWindow(),game.Id)||tools!=null||browser!=null||
-           Permissions.Current(link)==null||link.Menu==null)return IntPtr.Zero;
-        Key(false);
+        if(!keyActive||game==null||done||surface!=null||link is NativeSession {AtMenu:true})return IntPtr.Zero;
         try{
-            tools=new ToolsWindow(link);
-            tools.Closed+=(_,_)=>{
-                tools=null;
-                if(!done&&!game.HasExited&&Native.BelongsTo(game.MainWindowHandle,game.Id))Native.SetForegroundWindow(game.MainWindowHandle);
-            };
-            tools.Show();tools.Activate();Log("F8 opened for an administrator.");
-        }catch(Exception e){tools=null;Log("F8: "+e.Message);}
+            var parent=game.MainWindowHandle;
+            if(!Native.BelongsTo(parent,game.Id)||Native.GetForegroundWindow()!=parent||
+               Permissions.Current(link)==null||link.Menu==null||MenuFrame.Read(parent) is not MenuFrame frame)return IntPtr.Zero;
+            Key(false);
+            surface=new GameSurface(parent,frame,new AdminTools(link));
+            Log("F8 opened for an administrator.");
+        }catch(Exception e){Drop();Log("F8: "+e.Message);}
         return IntPtr.Zero;
     }
 }

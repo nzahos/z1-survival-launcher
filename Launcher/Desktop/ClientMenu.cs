@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Windows.Interop;
+using System.Windows.Input;
+using static Survival.Shell;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using System.Windows.Automation;
@@ -9,13 +10,13 @@ using System.Windows.Automation;
 namespace Survival;
 
 // The installed December client supplies its own UI type and artwork.
-// Read just the pinned button sheet. Never extract a pack, install fonts,
-// change the client, or put any of those files into the distribution.
+// The local character-selection backdrop and button plate are read in
+// memory, never exported, installed as fonts or included in a release.
 internal sealed class MenuArt {
     static readonly Lazy<MenuArt> local=new(()=>new MenuArt(Files.Work));
     internal static MenuArt Current=>local.Value;
     internal readonly FontFamily Face,Body;
-    internal readonly BitmapSource? Plate;
+    internal readonly BitmapSource? Plate,Forest;
     internal MenuArt(string client){
         string path=Path.Combine(client,"UI","Resource","Fonts");
         FontFamily Font(string name,string hash){
@@ -29,6 +30,7 @@ internal sealed class MenuArt {
             }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){}
             return new FontFamily("Arial");
         }
+        try{Forest=Backdrop(client);}catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException){}
         Face=Font("Roboto-Bold.ttf","9287925CAE90AC480804094FF0876832065E2DB116470DA1F524D79ED9C18B70");
         Body=Font("Roboto-Medium.ttf","D0C8F44A774B8490CEEE29889CDABC72381FA35FB621619A78FD28211D90241C");
         try{
@@ -70,6 +72,40 @@ internal sealed class MenuArt {
         var image=BitmapSource.Create(size,size,96,96,PixelFormats.Bgra32,null,pixels,size*4);
         image.Freeze();return image;
     }
+    static BitmapSource Backdrop(string client){
+        using var data=File.OpenRead(Path.Combine(client,"Resources","Assets","Assets_217.pack"));
+        data.Position=20213753;
+        var block=new byte[1152128];data.ReadExactly(block);
+        if(Convert.ToHexString(SHA256.HashData(block))!="DBC7939CD2CD88D3B32B47CD85860511C30535A2CF7DA7474898ACC8A81BFDD4")
+            throw new InvalidDataException("Unknown background layout.");
+        // Only the original, verified 1920 x 1200 BC1 surface is accepted.
+        const int w=1920,h=1200;
+        byte[] pixels=new byte[w*h*4];
+        var bytes=block.AsSpan(128);
+        Span<int> colors=stackalloc int[12];
+        for(int y=0;y<h;y+=4)for(int x=0;x<w;x+=4,bytes=bytes[8..]){
+            int c0=BinaryPrimitives.ReadUInt16LittleEndian(bytes),c1=BinaryPrimitives.ReadUInt16LittleEndian(bytes[2..]);
+            uint selectors=BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]);
+            for(int j=0;j<2;j++){
+                int value=j==0?c0:c1;
+                colors[j*3]=(value&31)*255/31;
+                colors[j*3+1]=(value>>5&63)*255/63;
+                colors[j*3+2]=(value>>11)*255/31;
+            }
+            for(int j=0;j<3;j++){
+                int a=colors[j],b=colors[3+j];
+                colors[6+j]=c0>c1?(a*2+b+1)/3:(a+b)/2;
+                colors[9+j]=c0>c1?(a+2*b+1)/3:0;
+            }
+            for(int i=0;i<16;i++,selectors>>=2){
+                int dest=4*((y+i/4)*w+x+i%4),start=3*(int)(selectors&3);
+                for(int j=0;j<3;j++)pixels[dest+j]=(byte)colors[start+j];
+                pixels[dest+3]=255;
+            }
+        }
+        var image=BitmapSource.Create(w,h,96,96,PixelFormats.Bgra32,null,pixels,w*4);
+        image.Freeze();return image;
+    }
     internal void Apply(ResourceDictionary resources){
         resources["MainType"]=Face;resources["BodyType"]=Body;
         if(Plate==null)return;
@@ -83,8 +119,8 @@ internal sealed class MenuArt {
 }
 
 // Scaleform's server selection stage is centered in a 1920 x 1080 frame.
-// Keep the two new actions in the clear strip to the left of NameMovie.
-// Only this strip is a hit target until a player explicitly opens a dialog.
+// Keep the navigation controls in the clear strip to the left of NameMovie.
+// Only this strip is a hit target while the original survivor list is visible.
 internal readonly record struct MenuFrame(int X,int Y,int Width,int Height){
     [StructLayout(LayoutKind.Sequential)] struct Area{public int Left,Top,Right,Bottom;}
     [StructLayout(LayoutKind.Sequential)] struct Pixel{public int X,Y;}
@@ -102,83 +138,34 @@ internal readonly record struct MenuFrame(int X,int Y,int Width,int Height){
     internal MenuFrame Actions(){
         double s=StageScale;
         return new(X+(int)Math.Round(Width/2d-408*s),Y+(int)Math.Round(Height/2d+346*s),
-            (int)Math.Round(ServerButton.DesignWidth*s),(int)Math.Round(ServerButton.DesignHeight*s));
+            (int)Math.Round(MenuNavigation.DesignWidth*s),(int)Math.Round(MenuNavigation.DesignHeight*s));
     }
 }
 
-// A game-owned, borderless surface. The standard launcher and F8 keep
-// their own theme. No desktop positioning or screen capture is needed.
-internal abstract class ClientMenu:Shell {
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
-    readonly Grid layer=new();
-    readonly Viewbox viewport=new(){Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+// Client controls use the player's installed menu artwork and type.
+internal abstract class ClientMenu:GamePage {
     internal readonly MenuArt Art;
-    internal readonly double DesignW,DesignH;
-    internal IntPtr ParentHandle{get;private set;}
-    internal IntPtr Handle{get;private set;}
-    MenuFrame? last;
-    double lastDpi;
     protected static readonly Brush Ash=Paint("#BFBFBF"),Warning=Paint("#FF8075");
     protected ClientMenu(int width,int height,MenuArt? art=null):base(width,height){
-        DesignW=width;DesignH=height;Art=art??MenuArt.Current;
-        Title="H1Z1";WindowStyle=WindowStyle.None;ShowInTaskbar=false;
-        AllowsTransparency=true;Background=Brushes.Transparent;BorderThickness=new(0);
-        ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.Manual;MinWidth=MinHeight=0;
+        Art=art??MenuArt.Current;
         FontFamily=Art.Face;FontWeight=FontWeights.Bold;FontSize=18;Foreground=Brushes.White;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
         UseLayoutRounding=false;Art.Apply(Resources);
-        Resources[typeof(ToolTip)]=FindResource("MenuTip");
         Resources[typeof(ScrollBar)]=FindResource("MenuScroll");
-        RenderOptions.SetBitmapScalingMode(viewport,BitmapScalingMode.HighQuality);
-        layer.Children.Add(viewport);Content=layer;
+        KeyDown+=(_,e)=>{if(e.Key==Key.Escape&&!Ended){e.Handled=true;Close();}};
     }
-    protected void Page(FrameworkElement body,bool dialog=false){
-        FrameworkElement page=dialog?new Border{Child=body,Background=(Brush)FindResource("MenuGlass"),
-            BorderBrush=Paint("#66666666"),BorderThickness=new(1.5),Padding=new(13,9,13,11)}:body;
-        page.Width=DesignW;page.Height=DesignH;
-        viewport.Child=page;
+    protected void Page(FrameworkElement body)=>Fill(body);
+    protected void Fields(FrameworkElement body){
+        Fill(new Border{Background=Paint("#222222"),BorderBrush=Paint("#505050"),BorderThickness=new(0,1,0,0),
+            Child=body,Padding=new(18,10,18,10)});
     }
-    protected void ShowPage(bool on)=>viewport.Visibility=on?Visibility.Visible:Visibility.Hidden;
-    internal void Attach(IntPtr owner,MenuFrame frame){
-        if(Handle==IntPtr.Zero){
-            ParentHandle=owner;
-            var native=new WindowInteropHelper(this){Owner=owner};
-            Handle=native.EnsureHandle();
-        }
-        if(!Place(frame))throw new InvalidOperationException("Cannot position the game menu.");
-    }
-    internal void LayoutForGame(MenuFrame frame,double sx,double sy){
-        if(this is ServerButton)return;
-        // Block click-through only over the game while the menu is open.
-        layer.Background=Paint(this is ServersWindow?"#70000000":"#82000000");
-        double scale=Math.Min(Math.Max(.90,frame.StageScale),Math.Min((frame.Width-24)/DesignW,(frame.Height-24)/DesignH));
-        viewport.Width=DesignW*scale/sx;viewport.Height=DesignH*scale/sy;
-        // The native header starts at (552,214), including the stage's
-        // two-pixel vertical offset. Fit exactly over the existing table.
-        viewport.Margin=new Thickness(0,this is ServersWindow?6*scale/sy:0,0,0);
-        viewport.Stretch=Stretch.Uniform;
-    }
-    internal bool Place(MenuFrame frame){
-        var dpi=VisualTreeHelper.GetDpi(this);
-        if(last!=frame||dpi.DpiScaleX!=lastDpi){
-            bool buttons=this is ServerButton;
-            MenuFrame window=buttons?frame.Actions():frame;
-            LayoutForGame(frame,dpi.DpiScaleX,dpi.DpiScaleY);
-            // Coordinates come from the client in the same DPI context as
-            // SetWindowPos. Never scale the physical origin a second time.
-            if(!SetWindowPos(Handle,IntPtr.Zero,window.X,window.Y,window.Width,window.Height,0x214))return false;
-            last=frame;lastDpi=dpi.DpiScaleX;
-        }
-        foreach(var child in OwnedWindows.OfType<ClientMenu>())if(!child.Place(frame))return false;
-        return true;
-    }
-    protected bool Prompt(ClientMenu dialog){
-        dialog.Owner=this;
-        if(last is MenuFrame frame){
-            dialog.Handle=new WindowInteropHelper(dialog).EnsureHandle();
-            if(!dialog.Place(frame)){dialog.Close();throw new InvalidOperationException("Cannot position the prompt.");}
-        }else dialog.WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        return dialog.ShowDialog()==true;
+    protected void GameBackground(){
+        var background=new Grid{Background=Brushes.Black,IsHitTestVisible=false};
+        if(Art.Forest!=null)background.Children.Add(new Image{
+            Source=Art.Forest,Stretch=Stretch.UniformToFill,
+            HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch});
+        else background.Background=Paint("#17191A");
+        Underlay(background);
     }
     protected TextBlock Caption(string label,double size=18,bool body=false,Brush? color=null){
         return new TextBlock{Text=label,Foreground=color??Brushes.White,FontSize=size,FontFamily=body?Art.Body:Art.Face,
@@ -207,20 +194,57 @@ internal abstract class ClientMenu:Shell {
         return field;
     }
     protected UniformGrid Choices(Button yes,string no="CANCEL"){
-        var cancel=CommandButton(no,Close);cancel.IsCancel=true;
+        yes.Style=(Style)FindResource("MenuAction");
+        var cancel=CommandButton(no,Close);cancel.IsCancel=true;cancel.Height=32;cancel.FontSize=14;
         var row=Across(yes,cancel);
-        row.Width=264;row.HorizontalAlignment=HorizontalAlignment.Center;
+        row.Width=316;row.HorizontalAlignment=HorizontalAlignment.Center;
         return row;
     }
 }
 
-internal sealed class ServerButton:ClientMenu {
+// This page appears only when the retail login service has reached the
+// character menu. It never creates a survivor or submits a Join request.
+internal sealed class PlayMenu:ClientMenu {
+    readonly Button solo,online,exit;
+    readonly TextBlock feedback;
+    internal PlayMenu(Action singlePlayer,Action multiplayer,MenuArt? art=null,Action? quit=null):base(660,556,art){
+        GameBackground();
+        TextBlock Center(string name,int size,Brush? color=null){
+            var label=Caption(name,size,false,color);label.HorizontalAlignment=HorizontalAlignment.Center;return label;
+        }
+        var title=Center("H1Z1",106);title.FontFamily=new FontFamily("Impact");title.FontWeight=FontWeights.Normal;
+        var subtitle=Center("J U S T   S U R V I V E",21);
+        Border Rule()=>new(){Height=1,Width=65,Background=Paint("#99FFFFFF"),VerticalAlignment=VerticalAlignment.Center};
+        var band=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};
+        band.Children.Add(Rule());band.Children.Add(Gap(subtitle,l:15,r:15));band.Children.Add(Rule());
+        solo=CommandButton("SINGLE PLAYER",singlePlayer,"MenuLarge");
+        online=CommandButton("MULTIPLAYER",multiplayer,"MenuLarge");
+        foreach(var item in new[]{solo,online}){item.Height=84;item.Width=340;}
+        feedback=Info("",44,17);
+        var one=Center("Your saved world on this computer",16,Ash);
+        var many=Center("Join a server or add one by IP",16,Ash);
+        exit=CommandButton("EXIT GAME",quit??Close);exit.Width=175;exit.Height=32;exit.FontSize=14;
+        Page(Stack(title,Gap(band,-4),Gap(solo,44),Gap(one,1),Gap(online,21),Gap(many,1),Gap(exit,36),Gap(feedback,16)));
+        PreviewKeyDown+=(_,e)=>{
+            if(e.Key==Key.Escape){e.Handled=true;if(solo.IsEnabled)Close();}
+        };
+    }
+    internal void Waiting(bool wait,string message="",bool error=false){
+        solo.IsEnabled=online.IsEnabled=exit.IsEnabled=!wait;
+        Note(feedback,message,error);
+    }
+}
+
+internal sealed class MenuNavigation:ClientMenu {
     internal const int DesignWidth=248,DesignHeight=96;
-    internal ServerButton(Action<bool> open,MenuArt? art=null):base(DesignWidth,DesignHeight,art){
-        ShowActivated=false;
-        var add=CommandButton("ADD SERVER",()=>open(true),"MenuLarge");
-        var saved=CommandButton("SAVED SERVERS    [F7]",()=>open(false));
-        saved.Width=213;
-        Page(Stack(add,Gap(saved,2)));
+    internal override bool Passive=>true;
+    internal override MenuFrame Position(MenuFrame frame)=>frame.Actions();
+    internal MenuNavigation(Action<bool> open,MenuArt? art=null,Action? home=null):base(DesignWidth,DesignHeight,art){
+        var back=CommandButton("MAIN MENU",home??Close,"MenuLarge");
+        var add=CommandButton("ADD SERVER",()=>open(true));
+        var saved=CommandButton("MULTIPLAYER",()=>open(false));
+        var options=Across(add,saved);
+        options.Width=234;
+        Page(Stack(back,Gap(options,2)));
     }
 }

@@ -8,7 +8,7 @@ const {setTimeout:delay}=require('node:timers/promises');
 const {root,runtime,read,write,paths,alive}=require('./world.cjs');
 const {sameGuid}=require('./players.cjs');
 const friends=require('./friends.cjs');
-const {node,checkRuntime,endpoints}=require('./checks.cjs');
+const {node,checkRuntime,gamePorts,endpoints}=require('./checks.cjs');
 const readIf=f=>{try{return read(f);}catch(e){if(e.code==='ENOENT')return null;throw e;}};
 const send=obj=>process.stdout.write('Z1UI '+JSON.stringify(obj)+'\n');
 const log=text=>console.log(new Date().toISOString(),text);
@@ -47,7 +47,7 @@ function withRoute(row,route){
 function rowFor(entry){
   const sample=require(path.join(runtime,'data/2016/sampleData/single_player_server.json'));
   const {online,available,total,capacity,id,paired}=entry;
-  const flag=!online?'Offline':entry.full||capacity&&total>=capacity?'Full':!paired?'F7':entry.waitSeconds?'Wait '+entry.waitSeconds+'s':!available?'Busy':'';
+  const flag=!online?'Offline':entry.full||capacity&&total>=capacity?'Full':!paired?(entry.password?'Locked':'Select'):entry.waitSeconds?'Wait '+entry.waitSeconds+'s':!available?'Busy':'';
   const compact=total+' online';
   const label=online?(capacity>=100000||!capacity&&total>=10000000?
     compact.length+(flag?flag.length+2:0)>22?String(total):compact:total+'/'+(capacity||'Open')):'Offline';
@@ -62,7 +62,7 @@ function rowFor(entry){
     if(used+cost>budget){title=Array.from(title).slice(0,-1).join('')+'…';break;}
     used+=cost;title+=ch;
   }
-  const hint=!online?'Offline':entry.full?'Server full':!paired?entry.password?'F7 to enter password':'Saved Servers (F7)':entry.waitSeconds?'Next join in '+entry.waitSeconds+'s':!available?'Currently in use':total+(total===1?' player':' players')+' in game';
+  const hint=!online?'Offline':entry.full?'Server full':!paired?entry.password?'Enter password in Multiplayer':'Select in Multiplayer':entry.waitSeconds?'Next join in '+entry.waitSeconds+'s':!available?'Currently in use':total+(total===1?' player':' players')+' in game';
   const pct=online&&capacity?Math.round(total*100/capacity):0;
   return {...sample,serverId:id,nameId:0,descriptionId:0,name:title+suffix,
     description:entry.name+(entry.password?'  /  Password protected':'')+'  /  '+hint,allowedAccess:available,locked:!available,serverState:online?2:0,
@@ -70,7 +70,7 @@ function rowFor(entry){
 }
 function listings(extra=[]) {
   const solo=view(paths()),host=view(paths('coop')),lab=readIf(paths('lab').lock);
-  solo.online=solo.available=(!solo.occupied||solo.online)&&!host.occupied&&!lab;
+  solo.online=solo.available=(!solo.occupied||solo.online)&&!lab;
   const all=[solo];
   if(host.occupied)all.push(host);
   for(const item of extra)all.push(remote(item));
@@ -102,7 +102,7 @@ function configure(login,getRows,connect,onChange,onFailure=()=>{}){
   const clients=new Set(),pending=new Set(),guests=new Map();
   // The local control process lives for one game's lifetime. An authenticated
   // client may sit in the stock character list while the player adds a server
-  // in F7 or waits for a friend. Retain only that local UI connection longer.
+  // in Multiplayer or waits for a friend. Retain only that local UI connection longer.
   // All guests, game sessions and unfinished logins keep their normal timeout.
   const extended=new WeakSet();
   function retainLocalMenu(c){
@@ -159,7 +159,7 @@ function configure(login,getRows,connect,onChange,onFailure=()=>{}){
   };
   login.CharacterSelectInfoRequest=async c=>{
     if(c.gameVersion!==2)return;
-    retainLocalMenu(c);
+    retainLocalMenu(c);clients.add(c);
     login.sendData(c,'CharacterSelectInfoReply',{status:1,canBypassServerLock:false,characters:characters(getRows())});
     onChange('Choose a server and survivor in H1Z1.');
   };
@@ -178,7 +178,7 @@ function configure(login,getRows,connect,onChange,onFailure=()=>{}){
       if(matches.length>1)throw Error('Select the intended server before joining this survivor.');
       const row=requested||(matches.length===1&&matches[0]);
       if(row?.waitSeconds)throw Error('The private host can accept another join in '+row.waitSeconds+'s.');
-      if(!row||!row.available)throw Error('Check this server in the main menu. Use Saved Servers (F7) to enter a password.');
+      if(!row||!row.available)throw Error('Check this server in the main menu. Use Multiplayer to enter a password.');
       if(create&&row.avatar)throw Error('This server already has a saved survivor.');
       if(!create&&!sameGuid(row.avatar?.id,msg.characterId))throw Error('Mismatched survivor. Refresh the server list.');
       onChange(create?'Preparing survivor creation…':'Join Game requested. Contacting the selected world…');
@@ -220,7 +220,7 @@ function configure(login,getRows,connect,onChange,onFailure=()=>{}){
   }
   login.CharacterCreateRequest=(c,m)=>handle(c,m,true);
   login.CharacterLoginRequest=(c,m)=>handle(c,m,false);
-  return {refresh,clients,forget,stop(){for(const peer of guests.values())peer.close();guests.clear();}};
+  return {refresh,clients,forget,get busy(){return pending.size!==0;},stop(){for(const peer of guests.values())peer.close();guests.clear();}};
 }
 module.exports={view,rowFor,remote,withRoute,listings,characters,configure,control};
 
@@ -237,7 +237,15 @@ async function main() {
   let extra=[],auto='',closing=false,timer,connected=0,started=false;
   const waits=new Map();
   const routes=new Map();
-  const rows=()=>listings(extra).map(r=>withRoute(r,routes.get(r.id)));
+  let focus=0;
+  const allRows=entries=>listings(entries).map(r=>withRoute(r,routes.get(r.id)));
+  const rows=()=>allRows(extra).filter(r=>!focus||r.id===focus);
+  function setAddresses(entries){
+    entries.forEach(remote);
+    for(const id of routes.keys())if(id>=100&&!entries.some(r=>r.id===id))unlink(id,true);
+    extra=entries;
+    if(focus>=100&&!entries.some(r=>r.id===focus))focus=0;
+  }
   function unlink(id,request=false){
     if(id<100||id===connected)return;
     routes.delete(id);menu.forget(id);
@@ -264,15 +272,15 @@ async function main() {
         notify('Starting your persistent solo world…');
         const v=JSON.parse(await control('on-demand'));
         if(v.auto)auto=v.id;
-        routes.set(1,{login:1115,zone:1117,owner:v.id});
+        routes.set(1,{...gamePorts(v.parallelSolo===true),owner:v.id});
       }
     }else if(row.id===2){
-      routes.set(2,{login:1115,zone:1117,owner:row.owner});
+      routes.set(2,{...gamePorts(),owner:row.owner});
     }else if(!routes.has(row.id)){
       notify('Opening the private connection…');
       const ports=await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>{waits.delete(row.id);reject(Error('Guest connection timed out.'));},15000);
-        waits.set(row.id,result=>{clearTimeout(timeout);waits.delete(row.id);result?.login?resolve(result):reject(Error(result?.waitSeconds?'The next player can join in '+result.waitSeconds+'s.':'Unable to join. Check the server or enter its password in Saved Servers (F7).'));});
+        waits.set(row.id,result=>{clearTimeout(timeout);waits.delete(row.id);result?.login?resolve(result):reject(Error(result?.waitSeconds?'The next player can join in '+result.waitSeconds+'s.':'Unable to join. Check the server or enter its password in Multiplayer.'));});
         send({op:'connect',id:row.id});
       });
       routes.set(row.id,ports);
@@ -313,10 +321,24 @@ async function main() {
         const valid=[msg.login,msg.zone].every(n=>Number.isInteger(n)&&n>=1024&&n<=65535);
         waits.get(msg.id)(valid?{login:msg.login,zone:msg.zone}:Number.isInteger(msg.waitSeconds)&&msg.waitSeconds>0?{waitSeconds:msg.waitSeconds}:null);
       }
+      if(msg.op==='focus'&&Number.isInteger(msg.request)){
+        let ok=false;
+        try{
+          if(started&&!closing&&!connected&&!menu.busy&&menu.clients.size&&Number.isInteger(msg.id)&&
+              Array.isArray(msg.rows)&&msg.rows.length<=64){
+            const target=allRows(msg.rows).find(r=>r.id===msg.id);
+            if(target?.available&&target.paired){
+              setAddresses(msg.rows);
+              focus=target.id;
+              menu.refresh(true);
+              ok=menu.clients.size>0;
+            }
+          }
+        }finally{send({op:'focused',request:msg.request,ok});}
+        return;
+      }
       if(msg.op==='list'&&Array.isArray(msg.rows)&&msg.rows.length<=64){
-        msg.rows.forEach(remote);
-        for(const id of routes.keys())if(id>=100&&!msg.rows.some(r=>r.id===id))unlink(id,true);
-        extra=msg.rows;
+        setAddresses(msg.rows);
         if(started&&!connected)menu.refresh(msg.force===true);
       }
     }catch(e){console.warn('Menu request',e.message);}

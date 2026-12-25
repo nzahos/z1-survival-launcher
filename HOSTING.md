@@ -1,6 +1,6 @@
 # Play with friends on different networks
 
-**Only the host forwards a port. Use TCP 31117 on both sides.** Guests save the host’s public IPv4 with **Add Server** in the H1Z1 main menu. Solo, same-LAN and private VPN games need no router rule.
+**Only the host forwards a port. Use TCP 31117 on both sides.** Guests save the host’s public IPv4 under **Multiplayer → Add Server** in H1Z1. Solo, same-LAN and private VPN games need no router rule.
 
 | Router field | What to enter |
 | --- | --- |
@@ -11,7 +11,7 @@
 | Internal / destination port | 31117 |
 | Port range, if asked | Start 31117, end 31117 |
 
-**Leave UDP 1115, 1117 and 1125 closed.** The game uses local connections. The launcher carries guest traffic over the single encrypted TCP connection.
+**Leave UDP 1115, 1117 and 1125 closed.** Also leave UDP 12115 and 12117 closed. They are local solo ports used while hosting. The launcher carries guest traffic over the single encrypted TCP connection.
 
 ## Host
 
@@ -20,19 +20,21 @@
 3. Enter the router's public WAN IPv4 in Network setup. **Find my IP** optionally asks an external service for your current public address. It runs only when clicked. Compare the answer to the router's WAN IP, especially on a VPN. It cannot test the port. [ipify](https://www.ipify.org/)
 4. Click **Use this setup**. **Open to anyone** is the default. To require a password, click **Set password**, enter the same new phrase twice and save. Use a unique phrase and share it privately. Choose **Max players**.
 5. Click **Start Hosting**. When the launcher says **Online**, use **Copy public IP**. Send that number privately to your friends. Online means the server is ready on this PC. Only an outside connection can confirm the router path.
-6. To play on your own host, click **Launch Game** and choose **My private server** in the original menu. You can also leave the server running without launching the game.
+6. To play on your own host, click **Launch Game** and choose **Multiplayer → My private server → Select Server**. Select a survivor and click **Join Game**. You can also leave the server running without launching the game.
 
 **Anyone who can reach an open server can join it and use `/admin`.** Everyone starts as a regular survivor without free crates. The command enables F8, including world settings. For a private game set a password before hosting. Stop the host before changing or removing the password. The change keeps saved characters intact. A protected server still publishes its lock status and player count to people with the address.
 
 ## Guest
 
-1. Choose **Launch Game**. In the H1Z1 main menu, choose **Add Server** next to the survivor name. You can also open **Saved Servers (F7)** and click **Add Server**.
-2. Paste the IP with or without `:31117`. Use the public IP from outside the home or the host’s local IP on the same LAN. Optionally give the server a name. Click **Add Server**.
-3. Open servers let you join directly. A padlock in **Saved Servers** and **[PW]** in the original list indicate a protected server. Type the host’s server password in the popup and choose **Unlock**. Never enter a Steam password here. If you close the popup, select the row and click **Enter Password**.
-4. The panel closes when access is ready. You can also use **F7** to return to the original server list. Choose the saved server and your survivor, then click **Join Game**. You can create a survivor on your first visit. Use windowed mode if an exclusive full-screen setting hides the buttons.
-5. On a later visit, your saved server remembers your survivor. For a protected server, use **Saved Servers (F7) → Enter Password**. A new game session or server restart requires the password again. The guest’s PC keeps a protected login for each survivor but never saves the password. If the host’s IP changes, edit the same entry. If the identity changes, check with the host before entering a password.
+1. Choose **Launch Game**. On the H1Z1 title screen choose **Multiplayer → Add Server**. From the survivor screen you can also click **Add Server** directly.
+2. Paste the IP with or without `:31117`. Use the public IP from outside the home or the host’s local IP on the same LAN. Give the server a name if you like. Click **Add Server**.
+3. A padlock means this server requires a password. Enter the host’s password below the list and choose **Unlock**. Never enter a Steam password here. Open servers need no approval.
+4. Choose or create a survivor in H1Z1 and click **Join Game**. Click **Main Menu** if you want to pick a different world first.
+5. On a later visit, select a saved name under **Multiplayer** and choose **Select Server**, **Connect** or **Enter Password**. Protected servers require the password again after a game or host restart. This PC keeps a protected survivor login. It never saves the password. If the IP changes, edit the same entry. If the server identity changes, check with the host before entering a password.
 
-The browser counts players who have entered the world. Loading players can hold a place before the count changes. When the host is away, **Single player** uses a separate, persistent local world.
+**Players** counts survivors in the world. A player who is loading can hold a place before the count changes. **Single Player** uses your separate, persistent local world. It works offline from friends and while you host.
+
+The game uses borderless mode during an exclusive fullscreen session so the menu and admin controls can appear inside its window. The launcher restores the prior mode on normal exit if you left it unchanged.
 
 ## Player limit
 
@@ -42,12 +44,12 @@ Eight is the default. Larger groups are more likely to see lag or instability, e
 
 ## Returning on a new PC
 
-The host stops the server and opens **Players**. Confirm the correct survivor, choose **Copy recovery code**, and send it only to that person. It replaces their previous access. The player uses **F7**, selects **Edit** or **Add Server**, and clicks **Paste** beside the IP address. Choose **Save** for an existing entry or **Add Server** to create one. Recovering a survivor this way keeps the character and inventory. A recovery code restores only that survivor. Enter the current server password if prompted.
+The host stops the server and opens **Players**. Confirm the correct survivor, choose **Copy recovery code**, and send it only to that person. It replaces their previous access. The player opens **Multiplayer**, selects **Edit** or **Add Server**, and clicks **Paste** beside the IP address. Choose **Save** for an existing entry or **Add Server** to create one. Recovering a survivor this way keeps the character and inventory. A recovery code restores only that survivor. Enter the current server password if prompted.
 
 ## If a friend sees Offline
 
 - Check that the host says **Internet** and **Online**. A fresh launcher defaults to LAN when no host is running. Recheck the router target against the selected local IP and both TCP port numbers.
-- Test from another network. Some routers cannot route their public address back from the same LAN. Ask the guest to refresh F7.
+- Test from another network. Some routers cannot route their public address back from the same LAN. Ask the guest to use **Multiplayer → Refresh**.
 - If Windows blocks the connection on a trusted home network, allow inbound TCP local port 31117 only for `Dependencies\node-v24.24.0-win-x64\node.exe` inside this installation on the Private profile. Use a custom inbound rule and limit remote IPs to friends when practical. Keep the firewall on. [Microsoft's firewall guide](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure)
 - A router WAN address beginning with `10.`, `192.168.`, `172.16.` through `172.31.`, or `100.64.` through `100.127.` indicates an upstream private or shared network. If two of your own routers are involved, the upstream router must also pass TCP 31117 to the downstream router. With carrier-grade NAT, ask the ISP for a reachable public IPv4 or use an existing private VPN in LAN mode. [Carrier NAT checks](https://www.tp-link.com/us/blog/3007/what-is-cgnat-how-to-fix-site-to-site-vpn-behind-it/) [Shared address range](https://www.rfc-editor.org/rfc/rfc6598.html)
 - For an existing private network, select that adapter and share **Copy LAN IP**. Direct Internet hosting requires IPv4. This release does not accept IPv6 addresses or domain names.

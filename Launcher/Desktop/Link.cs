@@ -8,6 +8,10 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 namespace Survival;
+internal record Lease(string Id,int Pid,string Mode);
+internal record ServerEvent(long At,string Text);
+internal record HostState(string Id,int Pid,string State,string Phase,int Players,int Clients,int Npcs,int Vehicles,int Guests,long Updated,bool SaveFailed,bool LocalPresent,
+    int InWorld,long Started,long? LastSave,ServerEvent[]? Events,int Errors,int Capacity=8,int WaitSeconds=0);
 internal record MenuRow(string Group,string Id,string Name,string Info,string Verb,int Max,bool Ground) {
     public string Label => Name;
     public string Subtitle => Info;
@@ -226,7 +230,7 @@ internal sealed class Link:ITools,IDisposable {
             throw new IOException($"The next guest can join in {WaitSeconds}s.");
         }
         if(ch==0&&doc.RootElement.GetProperty("op").GetString()=="password")
-            throw new IOException("Enter this server’s password in Saved Servers (F7).");
+            throw new IOException("Enter this server’s password in Multiplayer.");
         if(ch!=0||doc.RootElement.GetProperty("op").GetString()!="ready")
             throw new IOException("Unable to join. Check the server in the game menu and make sure it has room.");
         _=Guard(Incoming);_=Guard(Heartbeat);

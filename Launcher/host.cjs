@@ -4,9 +4,12 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {setTimeout:wait}=require('node:timers/promises');
 const {runtime,paths,read,liveFile,acquire,release,checkWorld,validateForStart,snapshot}=require('./world.cjs');
-const {checkRuntime,checkConfig,endpoints,socketCheck}=require('./checks.cjs');
+const {checkRuntime,checkConfig,gamePorts,endpoints,socketCheck}=require('./checks.cjs');
 const {guardSaves,serializeSaves}=require('./solo.cjs');
 const p=paths(process.argv.includes('--lab')?'lab':process.argv.includes('--coop')?'coop':process.argv.includes('--trial'));
+const parallelSolo=process.argv.includes('--parallel-solo');
+assert(!parallelSolo||!p.coop&&!p.lab&&!p.trial,'Only a standalone solo save can use alternate sockets.');
+const ports=gamePorts(parallelSolo);
 const bind=process.argv.find(s=>s.startsWith('--bind='))?.slice(7);
 const publicIp=require('./private.cjs').advertisedAddress(process.argv.slice(2));
 let bridge,debug;
@@ -16,7 +19,7 @@ const counts=bag=>Object.keys(bag||{}).length;
 const dashboard=liveFile(p.status);
 function report() {
   if(!lease)return;
-  const v={id:lease.id,pid:process.pid,state,phase,updated:Date.now(),started:Date.parse(lease.created),lastSave,errors,trial:p.trial,coop:p.coop,capacity:p.coop?p.capacity??8:p.lab?2:1,guests:bridge?.active||0,waitSeconds:bridge?.waitSeconds||0,joined,loaded,exited};
+  const v={id:lease.id,pid:process.pid,state,phase,updated:Date.now(),started:Date.parse(lease.created),lastSave,errors,trial:p.trial,coop:p.coop,parallelSolo,capacity:p.coop?p.capacity??8:p.lab?2:1,guests:bridge?.active||0,waitSeconds:bridge?.waitSeconds||0,joined,loaded,exited};
   if(zone?._ready)Object.assign(v,{clients:counts(zone._clients),players:counts(zone._characters),inWorld:zone.totalInWorld?.()||0,npcs:counts(zone._npcs),
     localPresent:Object.values(zone._clients).some(c=>c.loginSessionId==='host'),
     vehicles:counts(zone._vehicles),loot:counts(zone._spawnedItems),props:counts(zone._lootableProps),ai:zone.aiEnabled,
@@ -40,8 +43,8 @@ function notice(event) {
 }
 async function ready() {
   for(let n=0;n<100;n++){
-    if(zone._ready&&socketCheck(process.pid,true,p.coop)) {
-      console.log('Loopback sockets',endpoints(process.pid));return;
+    if(zone._ready&&socketCheck(process.pid,true,p.coop,parallelSolo)) {
+      console.log('Loopback sockets',endpoints(process.pid,parallelSolo));return;
     }
     await wait(150);
   }
@@ -95,7 +98,7 @@ async function main() {
   lease=acquire(p,'server');report();
   if(p.coop&&fs.existsSync(path.join(p.state,'access-change.lock')))throw Error('Finish editing friend access before starting your server.');
   checkRuntime();checkConfig(p);
-  const existing=endpoints(process.pid);if(existing.length)throw Error('UDP ports already in use: '+JSON.stringify(existing));
+  const existing=endpoints(process.pid,parallelSolo);if(existing.length)throw Error('UDP ports already in use: '+JSON.stringify(existing));
   const existingWorld=validateForStart(p);
   if(!existingWorld.fresh||existingWorld.characters)snapshot(p,'startup',lease);
   setupEnv();
@@ -105,9 +108,9 @@ async function main() {
   const {WorldDataManager}=require(path.join(runtime,'out/servers/ZoneServer2016/managers/worlddatamanager.js'));
   guardSaves(WorldDataManager,p);
   server.Utils.setupAppDataFolder();
-  login=new server.LoginServer(1115,'');
+  login=new server.LoginServer(ports.login,'');
   login._protocol=new server.LoginProtocol('LoginUdp_11');
-  zone=new Zone(1117,Buffer.from(DEFAULT_CRYPTO_KEY,'base64'),'',2,'','ClientProtocol_1080');
+  zone=new Zone(ports.zone,Buffer.from(DEFAULT_CRYPTO_KEY,'base64'),'',2,'','ClientProtocol_1080');
   assert(login._soloMode && zone._soloMode && zone.enableWorldSaves,'Solo mode required');
   assert.equal(zone.worldSaveVersion,2,'Incompatible world format');
   assert.equal(path.resolve(server.Utils.getAppDataFolderPath()),path.join(p.world,'h1emu'));

@@ -2,12 +2,8 @@ using System.Security.Cryptography;
 using System.Buffers.Binary;
 namespace Survival;
 
-internal record ServerEvent(long At,string Text);
-internal record HostState(string Id,int Pid,string State,string Phase,int Players,int Clients,int Npcs,int Vehicles,int Guests,long Updated,bool SaveFailed,bool LocalPresent,
-    int InWorld,long Started,long? LastSave,ServerEvent[]? Events,int Errors,int Capacity=8);
-
-// The retail game owns its menu and server selection. This object only
-// maintains the saved address book, authenticated private link and hotkeys.
+// The retail game still owns survivor creation, selection and Join Game.
+// These messages choose which world is presented to that screen.
 internal sealed class NativeSession:ITools,IDisposable {
     readonly Action<string,bool> update;
     readonly Book directory;
@@ -27,6 +23,8 @@ internal sealed class NativeSession:ITools,IDisposable {
     bool closing,worldLoaded,menuVisible;
     internal bool AtMenu=>menuVisible&&!closing&&connected==0&&!worldLoaded;
     string final="";
+    int selectionId;
+    TaskCompletionSource<bool>? selection;
     public string Slot=>selected?.Slot??"";
     public Roster? Roster=>selected?.Roster;
     public MenuData? Menu=>selected?.Menu;
@@ -50,6 +48,10 @@ internal sealed class NativeSession:ITools,IDisposable {
                 var msg=JsonSerializer.Deserialize<JsonElement>(line[5..]);
                 switch(msg.GetProperty("op").GetString()){
                     case "menu":menuVisible=msg.GetProperty("visible").GetBoolean();break;
+                    case "focused":
+                        if(msg.GetProperty("request").GetInt32()==selectionId)
+                            selection?.TrySetResult(msg.GetProperty("ok").GetBoolean());
+                        break;
                     case "ready":ready.TrySetResult(msg.GetProperty("port").GetInt32());break;
                     case "connect":_=Connect(msg.GetProperty("id").GetInt32());break;
                     case "unlink":Unlink(msg.GetProperty("id").GetInt32(),false);_=Refresh(true);break;
@@ -84,53 +86,86 @@ internal sealed class NativeSession:ITools,IDisposable {
         try{
             if(!saved.TryGetValue(id,out var row))throw new IOException("Choose a saved server in the main menu.");
             // A saved offline server can come online later. The first native
-            // character request can open it without an extra F7 visit.
+            // character request can open it without reopening Multiplayer.
             if(row.Credential==null){
                 var current=await Discovery.Query(row,stop.Token);
-                if(!current.Fresh)throw new IOException("Check this server in Saved Servers (F7).");
+                if(!current.Fresh)throw new IOException("Check this server in Multiplayer.");
                 var granted=await Discovery.Unlock(directory,row,current,null,stop.Token);
                 scan?.Cancel();
                 row=granted.Row;saved[id]=row;
                 recent[id]=(granted.Info,Environment.TickCount64);
             }
-            if(row.Access() is not Invite code)throw new IOException("Check your saved login in Saved Servers (F7).");
+            if(row.Access() is not Invite code)throw new IOException("Check your saved login in Multiplayer.");
             link=new Link();await link.Start(code,true,row.Alias);
             if(closing){link.Dispose();return;}
             if(!saved.TryGetValue(id,out var latest)||row.Address!=latest.Address||row.Credential!=latest.Credential||!link.Connected)
-                throw new IOException("The selected server changed. Refresh the list with F7.");
+                throw new IOException("The selected server changed. Refresh the Multiplayer list.");
             if(links.Remove(id,out var old))old.Dispose();
             links[id]=link;
             Write(new{op="link",id,login=link.Port(1),zone=link.Port(2)});
         }catch(Exception e){link?.Dispose();Log("Guest connection failed. "+e.Message);Write(new{op="link",id,waitSeconds=link?.WaitSeconds??0});}
     }
+    Dictionary<int,Bookmark> LoadDirectory(){
+        var list=directory.List();
+        var data=new Dictionary<int,Bookmark>();
+        foreach(var row in list){
+            int id=100+BinaryPrimitives.ReadUInt16LittleEndian(SHA256.HashData(Encoding.ASCII.GetBytes(row.Address)))%30000;
+            while(data.ContainsKey(id))id++;
+            data[id]=row;
+        }
+        foreach(int id in saved.Keys.ToArray()){
+            var old=saved[id];
+            if(!data.TryGetValue(id,out var current)||old.Address!=current.Address||
+                old.Credential!=current.Credential||old.Pin!=current.Pin){
+                if(links.ContainsKey(id))Unlink(id);
+                recent.Remove(id);
+            }else if(recent.TryGetValue(id,out var known)&&Environment.TickCount64-known.At>45000)recent.Remove(id);
+        }
+        saved.Clear();foreach(var item in data)saved.Add(item.Key,item.Value);
+        return data;
+    }
+    object[] Rows(Dictionary<int,Bookmark> data)=>data.Select(e=>(object)new{id=e.Key,name=e.Value.Name,
+        info=recent.TryGetValue(e.Key,out var result)?result.Info:null}).ToArray();
+    internal Task ChooseSolo()=>Choose(1);
+    internal Task ChooseHost()=>Choose(2);
+    internal Task ChooseSaved(Bookmark row,ServerInfo? info)=>Choose(0,row,info);
+    async Task Choose(int id,Bookmark? row=null,ServerInfo? info=null){
+        if(!AtMenu||selection!=null)throw new IOException("Wait for the survivor screen to finish loading.");
+        scan?.Cancel();
+        // Local worlds remain playable even if an address book on disk
+        // needs repair. Only a remote choice depends on its saved login.
+        var data=row==null?saved:LoadDirectory();
+        if(row!=null){
+            id=data.FirstOrDefault(p=>p.Value==row).Key;
+            if(id<100||info is not {Paired:true}||row.Credential==null)
+                throw new IOException("Refresh the Multiplayer list and select your server again.");
+            recent[id]=(info,Environment.TickCount64);
+        }
+        var ack=selection=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try{
+            // Send the newly paired entry and the choice together. Never
+            // expose a stale server list between adding and selecting it.
+            Write(new{op="focus",id,request=++selectionId,rows=Rows(data)});
+            if(!await ack.Task.WaitAsync(TimeSpan.FromSeconds(6),stop.Token)||!AtMenu)
+                throw new IOException(id==1?"Single Player is unavailable. Check the solo save in the launcher.":
+                    "This server is no longer available. Refresh the list and try again.");
+            Log(id==1?"Single Player selected.":id==2?"Local multiplayer selected.":"Saved server selected.");
+        }catch(TimeoutException){throw new IOException("The survivor list did not respond. Please try again.");}
+        finally{selection=null;}
+    }
     async Task Refresh(bool force=false) {
-        if(closing||connected!=0)return;
+        if(closing||connected!=0||selection!=null)return;
         if(scan!=null&&!force)return;
         var previous=scan;
         using var currentScan=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
         scan=currentScan;previous?.Cancel();
         try{
-            var list=directory.List();
-            var data=new Dictionary<int,Bookmark>();
-            foreach(var row in list){
-                int id=100+BinaryPrimitives.ReadUInt16LittleEndian(SHA256.HashData(Encoding.ASCII.GetBytes(row.Address)))%30000;
-                while(data.ContainsKey(id))id++;
-                data[id]=row;
-            }
-            if(data.Count==0&&saved.Count==0&&!force)return;
-            foreach(int id in saved.Keys.ToArray()){
-                var old=saved[id];
-                if(!data.TryGetValue(id,out var current)||old.Address!=current.Address||
-                    old.Credential!=current.Credential||old.Pin!=current.Pin){
-                    if(links.ContainsKey(id))Unlink(id);
-                    recent.Remove(id);
-                }else if(recent.TryGetValue(id,out var known)&&Environment.TickCount64-known.At>45000)recent.Remove(id);
-            }
-            saved.Clear();foreach(var item in data)saved.Add(item.Key,item.Value);
+            bool wasEmpty=saved.Count==0;
+            var data=LoadDirectory();
+            if(data.Count==0&&wasEmpty&&!force)return;
             void Report(bool reload=false) {
                 if(closing||connected!=0||currentScan.IsCancellationRequested)return;
-                Write(new{op="list",force=reload,rows=data.Select(e=>new{id=e.Key,name=e.Value.Name,
-                    info=recent.TryGetValue(e.Key,out var result)?result.Info:null}).ToArray()});
+                Write(new{op="list",force=reload,rows=Rows(data)});
             }
             Report(force);
             await Discovery.Scan(data,p=>p.Value,(pair,info,_)=>{

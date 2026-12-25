@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{setTimeout:delay}=require('node:timers/promises');
 const {root,paths,stamp,read,write,alive,acquire,release,checkWorld,validateForStart,snapshot,restore,verifySnapshot}=require('./world.cjs');
-const {node,working,tasks,checkRuntime,checkClient,checkSteam,checkConfig,endpoints,socketCheck}=require('./checks.cjs');
+const {node,working,tasks,checkRuntime,checkClient,checkSteam,checkConfig,gamePorts,endpoints,socketCheck}=require('./checks.cjs');
 const args=process.argv.slice(2);
 const lab=args.includes('--lab'),coop=args.includes('--coop');
 assert(!(lab&&coop),'Select a single world.');
@@ -82,11 +82,13 @@ async function start() {
   if(!owner) {
     if(coop&&!require('./private.cjs').validBind(bind))throw Error('Select a private network and start the host first.');
     validateForStart(p);
-    const busy=endpoints(-1);
-    if(busy.length)throw Error('Another process is already using UDP 1115 or 1117. It was left running.');
+    const parallelSolo=command==='on-demand'&&!coop&&!lab&&fs.existsSync(paths('coop').lock);
+    const {login,zone}=gamePorts(parallelSolo);
+    const busy=endpoints(-1,parallelSolo);
+    if(busy.length)throw Error('Another process is already using UDP '+login+' or '+zone+'. It was left running.');
     message('Starting the Z1 server on this computer…');
     const base=path.join(p.logs,'host-'+stamp());
-    launch=startProcess(node,[path.join(__dirname,'host.cjs'),...(lab?['--lab']:coop?['--coop','--bind='+bind,...(publicIp?['--public-ip='+publicIp]:[])]:[])],root,base);
+    launch=startProcess(node,[path.join(__dirname,'host.cjs'),...(parallelSolo?['--parallel-solo']:lab?['--lab']:coop?['--coop','--bind='+bind,...(publicIp?['--public-ip='+publicIp]:[])]:[])],root,base);
     launch.child.unref();
     launch.basename=path.basename(base);
   } else message('Checking the running server…');
@@ -101,8 +103,9 @@ async function start() {
       const s=readStatus(owner,false);
       if(s?.state==='stopping')throw Error('The server is saving and stopping. Try Launch Game after it finishes.');
       if(s?.state==='ready' && Date.now()-s.updated<12000 && alive(owner.pid)&&candidate) {
-        socketCheck(owner.pid,false,coop);
-        return {owner,auto:!!launch};
+        const parallelSolo=!coop&&!lab&&s.parallelSolo===true;
+        socketCheck(owner.pid,false,coop,parallelSolo);
+        return {owner,auto:!!launch,parallelSolo};
       }
     }
     if((launch&&launch.child.exitCode!==null)||(owner&&!alive(owner.pid))) {
@@ -133,7 +136,7 @@ async function stop(expected=null) {
   if(!['ready','stopping'].includes(status.state))throw Error('Server is still starting. Wait until it is ready.');
   message('Saving the world and verifying a backup…','saving');
   if(status.state==='ready') {
-    socketCheck(owner.pid,false,coop);
+    socketCheck(owner.pid,false,coop,!coop&&!lab&&status.parallelSolo===true);
     write(path.join(p.state,'stop-'+owner.id+'.json'),{id:owner.id});
   }
   const until=Date.now()+95000;
@@ -281,7 +284,7 @@ async function run() {
     case 'on-demand':return exclusive(async()=>{
       assert(!lab&&!coop);
       const result=await start();
-      return JSON.stringify({id:result.owner.id,auto:result.auto});
+      return JSON.stringify({id:result.owner.id,auto:result.auto,parallelSolo:result.parallelSolo});
     });
     case 'release':return exclusive(async()=>{
       assert(!lab&&!coop&&/^[a-f0-9-]{36}$/.test(args[1]));
@@ -302,7 +305,8 @@ async function run() {
       const o=fileIfPresent(p.lock);
       if(!o||alive(o.pid)||o.mode!=='server')throw Error('No abandoned server lease found.');
       withoutGame('recovery');
-      assert.equal(endpoints(-1).length,0,'Ports are occupied');
+      const last=fileIfPresent(p.status);
+      assert.equal(endpoints(-1,!coop&&!lab&&last?.id===o.id&&last.parallelSolo===true).length,0,'Ports are occupied');
       validateForStart(p);checkWorld(p.world,{allowNew:false});
       snapshot(p,'recovery',o);
       assert.equal(read(p.lock).id,o.id);
