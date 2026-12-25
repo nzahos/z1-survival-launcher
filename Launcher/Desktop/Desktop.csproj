@@ -4,9 +4,10 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>H1Z1 Launcher</AssemblyName>
-    <Product>Z1 Survival Launcher</Product>
+    <Product>H1Z1 Launcher</Product>
+    <Title>H1Z1 Launcher</Title>
     <ApplicationIcon>..\..\State\Build\launcher.ico</ApplicationIcon>
-    <Version>1.5.3</Version>
+    <Version>1.5.4</Version>
     <ApplicationManifest>ClientUI.manifest</ApplicationManifest>
     <!-- The release is built from an exported tree. Include no private
          checkout metadata or machine-specific source paths in the app. -->
@@ -31,11 +32,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Delivery\Feed.cs;..\Delivery\ReleaseKey.cs" Link="Delivery\%(Filename)%(Extension)"/>
-    <Resource Include="..\..\State\Build\launcher.ico" Link="mountains.ico"/>
+    <Resource Include="..\..\State\Build\launcher.ico" Link="launcher.ico"/>
+    <Resource Include="..\..\State\Build\game.ico" Link="game.ico"/>
+    <Resource Include="..\..\Launcher\Brand\Mark.jpg" Link="Brand\Mark.jpg"/>
+    <Resource Include="..\..\Launcher\Brand\Highway.png" Link="Brand\Highway.png"/>
     <EmbeddedResource Include="..\..\HOSTING.md" LogicalName="files/HOW TO HOST.txt"/>
     <EmbeddedResource Include="..\height.wasm" LogicalName="files/Launcher/height.wasm"/>
     <EmbeddedResource Include="..\..\State\Build\depot.tsv" LogicalName="depot.tsv"/>
-    <EmbeddedResource Include="..\browser.cjs;..\catalog.cjs;..\checks.cjs;..\control.cjs;..\debug.cjs;..\effects.cjs;..\field.cjs;..\groups.cjs;..\host.cjs;..\inventory.cjs;..\lighting.cjs;..\loot.cjs;..\peer.cjs;..\players.cjs;..\private.cjs;..\rules.cjs;..\server.cjs;..\settings.cjs;..\solo.cjs;..\survival.cjs;..\ground.cjs;..\senses.cjs;..\terrain.cjs;..\discovery.cjs;..\crafting.cjs;..\medicine.cjs;..\harvest.cjs;..\stations.cjs;..\pickup.cjs;..\combat.cjs;..\hazards.cjs;..\upkeep.cjs;..\ignition.cjs;..\vitals.cjs;..\delivery.cjs;..\network.cjs;..\motion.cjs;..\persistence.cjs;..\definitions.cjs;..\friends.cjs;..\tuning.cjs;..\world.cjs" LogicalName="files/Launcher/%(Filename)%(Extension)"/>
+    <EmbeddedResource Include="..\browser.cjs;..\catalog.cjs;..\checks.cjs;..\control.cjs;..\debug.cjs;..\effects.cjs;..\field.cjs;..\groups.cjs;..\host.cjs;..\inventory.cjs;..\lighting.cjs;..\loot.cjs;..\peer.cjs;..\players.cjs;..\private.cjs;..\rules.cjs;..\server.cjs;..\settings.cjs;..\solo.cjs;..\survival.cjs;..\ground.cjs;..\senses.cjs;..\terrain.cjs;..\discovery.cjs;..\crafting.cjs;..\medicine.cjs;..\harvest.cjs;..\stations.cjs;..\pickup.cjs;..\combat.cjs;..\hazards.cjs;..\upkeep.cjs;..\ignition.cjs;..\vitals.cjs;..\delivery.cjs;..\network.cjs;..\motion.cjs;..\persistence.cjs;..\definitions.cjs;..\friends.cjs;..\moderation.cjs;..\tuning.cjs;..\world.cjs" LogicalName="files/Launcher/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="..\..\Tools\verify-client.cjs" LogicalName="files/Tools/verify-client.cjs"/>
     <EmbeddedResource Include="..\..\Tests\observe.cjs;..\..\Tests\meeting.cjs;..\..\Tests\slots.cjs" LogicalName="files/Tests/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="..\..\Server\Config\survival.example.yaml" LogicalName="files/Server/Config/survival.example.yaml"/>

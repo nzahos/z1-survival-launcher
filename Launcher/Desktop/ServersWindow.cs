@@ -117,7 +117,7 @@ internal sealed class RemoveServer:ClientMenu {
         var name=Caption(row.Name,20,true);name.TextAlignment=TextAlignment.Center;
         var host=Caption(row.Address,14,true,Ash);host.TextAlignment=TextAlignment.Center;
         var ok=CommandButton("REMOVE",()=>DialogResult=true);
-        var ask=Info("Remove this server from your list?\nYou’ll need a recovery code from the host to use the same survivor again.",55,15);
+        var ask=Info("Remove this server from your list?\nThis PC keeps your protected player login for this host.",55,15);
         var choices=Choices(ok);
         Fields(Stack(name,Gap(host,2),Gap(ask,0,4),choices));
         // Make the safe action the keyboard default for this destructive choice.
@@ -130,7 +130,7 @@ internal sealed class MultiplayerMenu:ClientMenu {
         public string Address=>Local?"This computer":Data.Address;
         public Bookmark Data{get;}=data;
         public string Name=>Data.Name;
-        public string Access=>Info==null?Status:Local&&Info.Password?"Password protected":Info.Password?Info.Paired?"Password entered":"Password required":"Open";
+        public string Access=>Info==null?Status:Info.Banned?"Banned":Local&&Info.Password?"Password protected":Info.Password?Info.Paired?"Password entered":"Password required":"Open";
         public string Spoken=>$"{Name}, {Address}, {Status}, {Access}, {Count} players, {Latency}";
         public Visibility Lock=>Info?.Password==true?Visibility.Visible:Visibility.Collapsed;
         public string Status{get;private set;}="Checking…";
@@ -141,9 +141,9 @@ internal sealed class MultiplayerMenu:ClientMenu {
         public event PropertyChangedEventHandler? PropertyChanged;
         public void Show(ServerInfo? info,string? reason=null){
             Info=info;
-            Status=info==null?reason??"Offline":info.Available==0?"Full":info.Taken?"In use":
+            Status=info==null?reason??"Offline":info.Banned?"Banned":info.Available==0?"Full":info.Taken?"In use":
                 info.WaitSeconds>0?$"Wait {info.WaitSeconds}s":"Online";
-            Color=info!=null?Brushes.White:reason==null?Paint("#999999"):Warning;
+            Color=info?.Banned==true?Warning:info!=null?Brushes.White:reason==null?Paint("#999999"):Warning;
             PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(null));
         }
     }
@@ -314,19 +314,20 @@ internal sealed class MultiplayerMenu:ClientMenu {
         refresh.IsEnabled=!busy&&scan==null;
         var info=Selected?.Info;
         bool ready=info?.Paired==true;
-        connect.Content=selecting?"LOADING…":busy?"CHECKING…":ready?"SELECT SERVER":
+        connect.Content=selecting?"LOADING…":busy?"CHECKING…":info?.Banned==true?"BANNED":ready?"SELECT SERVER":
             info==null?"CHECK SERVER":info.Password?"ENTER PASSWORD":"CONNECT";
         connect.Visibility=chosen?Visibility.Visible:Visibility.Collapsed;
         cancel.Visibility=busy&&!selecting?Visibility.Visible:Visibility.Collapsed;
         foreach(var button in new[]{edit,copy,remove})
             button.Visibility=chosen&&!busy&&Selected?.Local!=true?Visibility.Visible:Visibility.Collapsed;
         refresh.Visibility=chosen&&!busy?Visibility.Visible:Visibility.Collapsed;
-        connect.IsEnabled=chosen&&!busy&&(Selected?.Local!=true||info!=null)&&info is not {Available:0} and not {Taken:true} and not {WaitSeconds:>0};
+        connect.IsEnabled=chosen&&!busy&&(Selected?.Local!=true||info!=null)&&info is not {Banned:true} and not {Available:0} and not {Taken:true} and not {WaitSeconds:>0};
         empty.Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
         if(noticeFor!=null&&noticeFor!=(Selected?.Data.Address??""))noticeFor=null;
         if(!busy&&noticeFor==null){
             string description=!chosen?"Use ADD SERVER to save a server by IP address.":
                 info==null?Selected!.Status=="Checking…"?"Checking server status…":"Check the address or try again when the host is online.":
+                info.Banned?"The host has banned this login. Only the host can lift the ban.":
                 info.Taken?"Your survivor is already in the game.":info.Available==0?"This server is full.":
                 info.WaitSeconds>0?"Wait for the next connection slot.":
                 ready?"Select this server to choose a survivor and join.":
@@ -444,6 +445,7 @@ internal sealed class MultiplayerMenu:ClientMenu {
             var info=await Discovery.Query(data,session.Token);
             session.Token.ThrowIfCancellationRequested();
             row.Show(info);
+            if(info.Banned)throw new IOException("The host has banned this login.");
             if(info.Taken)throw new IOException("Your survivor is already in the game.");
             if(info.Available==0)throw new IOException("Server full. Try again when someone leaves.");
             if(!info.Paired){

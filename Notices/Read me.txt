@@ -1,8 +1,10 @@
-Z1 SURVIVAL LAUNCHER  /  Third-party notices and server changes
+H1Z1 LAUNCHER  /  Third-party notices and server changes
 
 H1Z1, Just Survive and Steam remain the property of their respective owners.
-This community project is independent of Daybreak and Valve. The installer
-contains no retail executable, texture, level, sound or other game asset.
+This community project is independent of Daybreak and Valve. The supplied
+H1Z1 app mark remains the property of its respective rights holder. The
+launcher illustration was generated for this project with OpenAI image
+generation. The installer contains no Steam depot files or in-game artwork.
 Use your own licensed Steam download. No Steam inventory item is transferred.
 
 Survival server
@@ -60,6 +62,6 @@ Direct IP access, optional password checks, game menu controls, live player
 limits, guest traffic accounting, update and recovery tools, vehicle signals,
 wildlife hearing, container and crafting values, and removal of starter gifts.
 The corresponding launcher, server integration and build sources are at
-https://github.com/nzahos/z1-survival-launcher/tree/v1.5.3
+https://github.com/nzahos/z1-survival-launcher/tree/v1.5.4
 A release signature authenticates the update record. It is separate from
 a Windows Authenticode publisher certificate.

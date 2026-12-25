@@ -6,23 +6,58 @@ internal class Shell:Window {
     internal static SolidColorBrush Paint(string hex){
         var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));b.Freeze();return b;
     }
-    internal static readonly Brush Gold=Paint("#F6B956"),Ink=Paint("#0F181B"),TextColor=Paint("#F6F5ED"),Muted=Paint("#ABBDBC"),
-        PanelColor=Paint("#182428"),Clear=Brushes.Transparent,Line=Paint("#334346"),Green=Paint("#83DEBA"),Error=Paint("#FFAF94");
+    internal static readonly Brush Red=Paint("#BE141B"),Notice=Paint("#FF8B80"),Ink=Paint("#101012"),TextColor=Paint("#F4F1EC"),Muted=Paint("#B8B5B4"),
+        PanelColor=Paint("#1B1B1E"),Clear=Brushes.Transparent,Line=Paint("#39383B"),Green=Paint("#93D0AB"),Error=Paint("#FF9C91");
+    const int BarHeight=34;
+    readonly System.Windows.Shell.WindowChrome chrome=new(){
+        CaptionHeight=BarHeight,ResizeBorderThickness=new(0),GlassFrameThickness=new(0),
+        CornerRadius=new(0),UseAeroCaptionButtons=false
+    };
     protected Shell(double w,double h) {
-        Title="Z1 Survival Launcher";Background=Ink;Foreground=TextColor;FontFamily=new FontFamily("Segoe UI");FontSize=14;
-        Icon=BitmapFrame.Create(new Uri("pack://application:,,,/mountains.ico",UriKind.Absolute));
+        Title=Brand.Name;Background=Ink;Foreground=TextColor;FontFamily=new FontFamily("Segoe UI");FontSize=14;
+        Icon=Brand.App;WindowStyle=WindowStyle.None;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this,chrome);
         Width=w;Height=h;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         MinWidth=w;MinHeight=h;ResizeMode=ResizeMode.CanMinimize;UseLayoutRounding=true;
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
     }
-    protected void SetBody(FrameworkElement page){
-        if(SystemParameters.WorkArea.Width<Width||SystemParameters.WorkArea.Height<Height){
-            double factor=Math.Min((SystemParameters.WorkArea.Width-16)/Width,(SystemParameters.WorkArea.Height-20)/Height);
-            page.LayoutTransform=new ScaleTransform(factor,factor);
-            MinWidth=Width=Math.Ceiling(Width*factor+5);MinHeight=Height=Math.Ceiling((Height-40)*factor+40);
+    // Windows provides title dragging, snapping and the system menu.
+    protected Grid Frame(FrameworkElement page) {
+        var root=new Grid{Background=Ink,ClipToBounds=true};
+        root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(BarHeight)});
+        root.RowDefinitions.Add(new RowDefinition());
+        var stamp=new Image{Source=Brand.App,Height=22,Width=22,VerticalAlignment=VerticalAlignment.Center};
+        RenderOptions.SetBitmapScalingMode(stamp,BitmapScalingMode.HighQuality);
+        var label=Text(Title,12.5,TextColor,true);
+        label.VerticalAlignment=VerticalAlignment.Center;
+        var title=Pair(Gap(stamp,l:11,r:8),label,41,true);
+        var controls=new StackPanel{Orientation=Orientation.Horizontal};
+        void CaptionButton(string name,string data,Action action){
+            var icon=new System.Windows.Shapes.Path{Data=Geometry.Parse(data),Stroke=TextColor,StrokeThickness=1.2,
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            var b=new Button{Content=icon,Style=(Style)FindResource("CaptionButton"),ToolTip=name,
+                Tag=name,Focusable=false,IsTabStop=false};
+            System.Windows.Automation.AutomationProperties.SetName(b,name);
+            System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(b,true);
+            b.Click+=(_,_)=>action();controls.Children.Add(b);
         }
+        if(ResizeMode!=ResizeMode.NoResize&&ShowInTaskbar)CaptionButton("Minimize","M 0 0.5 L 11 0.5",()=>WindowState=WindowState.Minimized);
+        CaptionButton("Close","M 0.5,0.5 L 10.5,10.5 M 10.5,0.5 L 0.5,10.5",Close);
+        var bar=new Border{Background=Paint("#0A0A0C"),BorderBrush=Paint("#362426"),BorderThickness=new(0,0,0,1),
+            Child=Pair(title,controls)};
+        Grid.SetRow(page,1);
+        root.Children.Add(bar);root.Children.Add(page);
+        return root;
+    }
+    protected void SizePage(FrameworkElement page,double width,double height,Rect work){
+        double factor=Math.Min(1,Math.Min(Math.Max(1,work.Width-16)/width,Math.Max(1,work.Height-18)/height));
+        page.LayoutTransform=factor<1?new ScaleTransform(factor,factor):Transform.Identity;
+        chrome.CaptionHeight=BarHeight*factor;
+        MinWidth=MinHeight=0;
+        MinWidth=Width=Math.Ceiling(width*factor);MinHeight=Height=Math.Ceiling(height*factor);
         Content=page;
     }
+    protected void SetBody(FrameworkElement page)=>SizePage(Frame(page),Width-16,Height-39+BarHeight,SystemParameters.WorkArea);
     internal static T Gap<T>(T el,double t=0,double b=0,double l=0,double r=0) where T:FrameworkElement {
         el.Margin=new Thickness(l,t,r,b);return el;
     }
@@ -35,10 +70,10 @@ internal class Shell:Window {
         b.Click+=(_,_)=>action();return b;
     }
     internal static void Accent(Button b,bool on) {
-        b.Background=on?Gold:Paint("#243235");b.BorderBrush=on?Gold:Paint("#3A4C4F");b.Foreground=on?Ink:TextColor;
+        b.Background=on?Red:Paint("#29292D");b.BorderBrush=on?Paint("#E02C2E"):Paint("#4B494B");b.Foreground=TextColor;
     }
     internal static Border Card(UIElement child,double padding=15)=>new(){
-        Background=PanelColor,BorderBrush=Line,BorderThickness=new(1),CornerRadius=new(8),Padding=new(padding),Child=child};
+        Background=PanelColor,BorderBrush=Line,BorderThickness=new(1),CornerRadius=new(2),Padding=new(padding),Child=child};
     internal static StackPanel Stack(params UIElement[] elements) {
         var box=new StackPanel();foreach(var el in elements)box.Children.Add(el);return box;
     }
@@ -52,13 +87,20 @@ internal class Shell:Window {
         host.ColumnDefinitions.Add(new ColumnDefinition{Width=first?fixedLength:star});host.ColumnDefinitions.Add(new ColumnDefinition{Width=first?star:fixedLength});
         Grid.SetColumn(a,0);Grid.SetColumn(b,1);host.Children.Add(a);host.Children.Add(b);return host;
     }
-    internal static Grid Hero(string subtitle,double height=146,string heading="H1Z1",string eyebrow="Z 1     /     S U R V I V A L") {
-        var panel=new Grid{Height=height,ClipToBounds=true};
-        panel.Children.Add(new Ridge());
-        var logo=Text(heading,height>125?57:43);logo.FontFamily=new FontFamily("Impact");
-        var box=Stack(Text(eyebrow,11,Gold,true),Gap(logo,0,1),Text(subtitle,13,TextColor,true));
-        box.VerticalAlignment=VerticalAlignment.Center;box.HorizontalAlignment=HorizontalAlignment.Left;box.Margin=new Thickness(25,0,0,1);
-        panel.Children.Add(box);return panel;
+    internal static Grid Hero(string subtitle,double height=122,string heading="INSTALL H1Z1",string eyebrow="H 1 Z 1    /    L A U N C H E R",double horizon=.34) {
+        var panel=new Grid{Height=height,ClipToBounds=true,Background=Brand.Scene(horizon)};
+        var fade=new LinearGradientBrush();
+        fade.GradientStops.Add(new GradientStop(Color.FromRgb(12,12,14),0));
+        fade.GradientStops.Add(new GradientStop(Color.FromArgb(238,12,12,14),.32));
+        fade.GradientStops.Add(new GradientStop(Color.FromArgb(52,12,12,14),.8));
+        fade.GradientStops.Add(new GradientStop(Color.FromArgb(120,12,12,14),1));
+        panel.Children.Add(new Border{Background=fade,BorderBrush=Red,BorderThickness=new(0,0,0,2)});
+        var name=Text(heading.ToUpperInvariant(),height>112?35:30);
+        name.FontFamily=new FontFamily("Impact");
+        var box=Stack(Text(eyebrow,10.5,Notice,true),Gap(name,1,2),Text(subtitle,13,TextColor,true));
+        box.VerticalAlignment=VerticalAlignment.Center;box.HorizontalAlignment=HorizontalAlignment.Left;
+        panel.Children.Add(Gap(box,l:24));
+        return panel;
     }
     internal static DispatcherTimer Clock(int ms,Action action) {
         var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(ms)};timer.Tick+=(_,_)=>action();timer.Start();return timer;
@@ -71,52 +113,11 @@ internal class Shell:Window {
     }
     internal void Preview(string file){
         var page=(FrameworkElement)Content;
-        var size=WindowStyle==WindowStyle.None?new Size(Width,Height):new Size(Width-16,Height-39);
+        var size=new Size(Width,Height);
         page.Measure(size);page.Arrange(new Rect(size));page.UpdateLayout();
         var target=new RenderTargetBitmap((int)size.Width,(int)size.Height,96,96,PixelFormats.Pbgra32);
         var under=new DrawingVisual();using(var dc=under.RenderOpen()){dc.DrawRectangle(Ink,null,new Rect(size));}
         target.Render(under);target.Render(page);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(target));using var output=File.Create(file);png.Save(output);
-    }
-}
-// A scalable, locally drawn Cascade skyline. No game or third-party art.
-internal sealed class Ridge:FrameworkElement {
-    protected override void OnRender(DrawingContext dc){
-        double w=ActualWidth,h=ActualHeight;if(w<=0||h<=0)return;
-        Color C(string c)=>(Color)ColorConverter.ConvertFromString(c);
-        Brush B(string c)=>new SolidColorBrush(C(c));
-        dc.PushTransform(new ScaleTransform(w/800,h/150));
-        var sky=new LinearGradientBrush(C("#32484F"),C("#F4AE66"),90);
-        sky.GradientStops.Add(new GradientStop(C("#A78470"),.49));
-        dc.DrawRectangle(sky,null,new Rect(0,0,800,150));
-        double radius=36*Math.Min(w/800,h/150);
-        dc.DrawEllipse(B("#FFD48A"),null,new Point(w>845?472:625,71),radius*800/w,radius*150/h);
-        var rand=new Random(63);
-        void Shape(IEnumerable<Point> pts,Brush color){
-            var g=new StreamGeometry();using(var c=g.Open()){
-                c.BeginFigure(pts.First(),true,true);c.PolyLineTo(pts.Skip(1).ToList(),true,true);
-            }
-            dc.DrawGeometry(color,null,g);
-        }
-        void Layer(double y,double height,string rgb,int freq){
-            var points=new List<Point>{new(0,153)};
-            for(int i=0;i<=800;i+=4)points.Add(new Point(i,y+height*Math.Sin((i+freq)*.017)+height*.45*Math.Sin(i*.042+freq)+rand.NextDouble()*4));
-            points.Add(new(800,153));Shape(points,B(rgb));
-        }
-        Layer(80,17,"#657071",20);Layer(96,14,"#425459",95);Layer(114,12,"#293F43",111);
-        for(int i=0;i<205;i++){
-            double x=rand.NextDouble()*800,y=120+Math.Sin(x*.018)*10+rand.NextDouble()*22;
-            double a=rand.NextDouble()*23+8+Math.Max(0,x-681)*.42;
-            var brush=B(i<106?"#22393A":"#182C2F");
-            dc.DrawLine(new Pen(brush,a*.023),new Point(x,y-a),new Point(x,y+10));
-            for(int k=1;k<=5;k++){
-                var top=y-a+a*.121*(k-1);var span=a*(.029+.021*k);
-                Shape(new Point[]{new(x,top),new(x-span,top+.34*a),new(x+span,top+.34*a)},brush);
-            }
-        }
-        Layer(137,8,"#122124",151);
-        var shade=new LinearGradientBrush(C("#0E191E"),C("#000D171A"),0);
-        shade.GradientStops.Add(new GradientStop(C("#DB0E191E"),.27));shade.GradientStops.Add(new GradientStop(C("#120E191E"),.76));
-        dc.DrawRectangle(shade,null,new Rect(0,0,800,150));dc.Pop();
     }
 }

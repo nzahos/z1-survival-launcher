@@ -57,7 +57,7 @@ internal abstract class GamePage : UserControl {
     }
     protected void SetBody(FrameworkElement body){
         // F8 stays translucent at the edges so the world is always visible.
-        var surface=new Border{Child=body,Background=Paint("#F50F181B"),BorderBrush=Paint("#7B959F99"),
+        var surface=new Border{Child=body,Background=Paint("#F5101012"),BorderBrush=Paint("#7B999597"),
             BorderThickness=new(1),CornerRadius=new(7),ClipToBounds=true};
         Fill(surface);
     }

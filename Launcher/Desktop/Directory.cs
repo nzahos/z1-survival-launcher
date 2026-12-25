@@ -13,6 +13,7 @@ internal record ServerInfo(string Op,int Version,int Build,int Total,int Capacit
     public bool Fresh {get;init;}
     public bool Paired {get;init;}
     public bool Taken {get;init;}
+    public bool Banned {get;init;}
     public int WaitSeconds {get;init;}
     public Avatar? Avatar {get;init;}
     public string Pin{get;init;}="";
@@ -73,7 +74,36 @@ internal sealed class Book(string path) {
         if(i<0&&list.Count>=64)throw new IOException("Up to 64 private servers can be saved.");
         if(i<0)list.Add(row);else list[i]=row;
     });
-    public void Remove(Bookmark row)=>Change(list=>{if(!list.Remove(row))throw new IOException("The list changed. Refresh it first.");});
+    // Removing a bookmark forgets its listing, not the player's identity.
+    // Use the same Windows-protected login only on an explicit join to
+    // the same verified host certificate. Never send it on a public scan.
+    string Login(string pin){
+        if(!Regex.IsMatch(pin,@"\A[a-f0-9]{64}\z"))throw new InvalidDataException("Invalid server identity.");
+        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,"PlayerLogins",pin+".json");
+    }
+    void Keep(Bookmark row){
+        if(row.Access() is Invite key)Files.Write(Login(key.Cert),row.Credential!);
+    }
+    public void Remove(Bookmark row)=>Change(list=>{
+        if(!list.Remove(row))throw new IOException("The list changed. Refresh it first.");
+        Keep(row);
+    });
+    internal Bookmark Recall(Bookmark row,string pin){
+        if(row.Credential!=null||row.Pin!=null)return row;
+        var file=Login(pin);
+        var current=List().FirstOrDefault(v=>v.Pin==pin&&v.Credential!=null);
+        var stored=current?.Credential;
+        if(stored==null&&!File.Exists(file))return row;
+        try{
+            stored??=Files.Read<string>(file)??throw new FormatException();
+            var raw=ProtectedData.Unprotect(Convert.FromBase64String(stored),null,DataProtectionScope.CurrentUser);
+            var identity=Invite.Parse(Encoding.UTF8.GetString(raw));
+            if(identity.Cert!=pin)throw new FormatException();
+            return row.Paired(identity with {Address=row.Address});
+        }catch(Exception e)when(e is CryptographicException or FormatException){
+            throw new IOException("Your login could not be read. Use a recovery code from the host.");
+        }
+    }
 }
 internal static class Discovery {
     static async Task Send(SslStream stream,object msg,CancellationToken cancel) {
@@ -120,8 +150,8 @@ internal static class Discovery {
             if(info is not {Op:"info",Version:1,Build:1537083,Capacity:>=0,Total:>=0,Available:>=0,WaitSeconds:>=0 and <=61}||
                 info.Capacity>0&&(info.Total>info.Capacity||info.Available>=info.Capacity))
                 throw new InvalidDataException("Incompatible host or server build.");
-            return info with {Pin=observed,Ms=clock.ElapsedMilliseconds,Paired=key!=null&&info.Paired,
-                Fresh=info.Direct&&row.Credential==null&&!info.Password};
+            return info with {Pin=observed,Ms=clock.ElapsedMilliseconds,Paired=key!=null&&info.Paired&&!info.Banned,
+                Fresh=info.Direct&&row.Credential==null&&!info.Password&&!info.Banned};
         });
     }
     // Start with the most recently edited or visited server, but keep the
@@ -161,6 +191,7 @@ internal static class Discovery {
     internal static string? Permission(Invite key)=>passes.TryGetValue(key,out var pass)?pass:null;
     internal static void ForgetPermissions()=>passes.Clear();
     internal static async Task<Invite> Access(Bookmark row,ServerInfo info,string? password,CancellationToken token){
+        if(info.Banned)throw new IOException("The host has banned this login.");
         if(!info.Direct)throw new IOException("This host needs the current launcher. Ask the host to update.");
         if(info.Available==0)throw new IOException("The server is full. Try again when someone leaves.");
         if(info.Password&&string.IsNullOrWhiteSpace(password))throw new PasswordRequired("Enter the server password.");
@@ -177,6 +208,7 @@ internal static class Discovery {
             var reply=await Read(tls,deadline.Token);
             switch(reply.GetProperty("op").GetString()){
                 case "access":break;
+                case "banned":throw new IOException("The host has banned this login.");
                 case "full":throw new IOException("Server full. Try again when someone leaves.");
                 case "busy":throw new IOException("Too many attempts. Try again in a minute.");
                 case "taken":throw new IOException("This survivor is already connected.");
@@ -197,10 +229,11 @@ internal static class Discovery {
         });
     }
     internal static async Task<(Bookmark Row,ServerInfo Info)> Unlock(Book book,Bookmark row,ServerInfo info,string? password,CancellationToken token){
-        var key=await Access(row,info,password,token);
+        var key=await Access(book.Recall(row,info.Pin),info,password,token);
         token.ThrowIfCancellationRequested();
         var linked=row.Credential==null?row.Paired(key) with {LastPlayed=Files.Now}:row;
         var verified=await Query(linked,token);
+        if(verified.Banned)throw new IOException("The host has banned this login.");
         if(!verified.Paired)throw new IOException("The host could not confirm your login. Try again.");
         token.ThrowIfCancellationRequested();
         if(linked!=row)book.Save(linked,row);

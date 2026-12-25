@@ -4,7 +4,7 @@
 
 | Router field | What to enter |
 | --- | --- |
-| Name | Z1 Survival |
+| Name | H1Z1 |
 | Protocol | TCP only |
 | External / WAN / service port | 31117 |
 | Internal / LAN / device IP | The host PC's local IPv4 shown in Network setup |
@@ -15,14 +15,24 @@
 
 ## Host
 
-1. Open **Z1 Survival Launcher** and choose **Host Server → Network setup → Internet via router**. The rule shows this PC's local address. If several addresses are listed, use the one connected to the router.
+1. Open **H1Z1 Launcher** and choose **Host Server → Network setup → Internet via router**. The rule shows this PC's local address. If several addresses are listed, use the one connected to the router.
 2. In the router's **Port forwarding** or **Virtual servers** page, enter the rule above. Reserve the PC's current local IP under DHCP so the rule keeps pointing at it. Router labels vary. [Example router instructions](https://www.tp-link.com/us/support/faq/1379/)
 3. Enter the router's public WAN IPv4 in Network setup. **Find my IP** optionally asks an external service for your current public address. It runs only when clicked. Compare the answer to the router's WAN IP, especially on a VPN. It cannot test the port. [ipify](https://www.ipify.org/)
 4. Click **Use this setup**. **Open to anyone** is the default. To require a password, click **Set password**, enter the same new phrase twice and save. Use a unique phrase and share it privately. Choose **Max players**.
 5. Click **Start Hosting**. When the launcher says **Online**, use **Copy public IP**. Send that number privately to your friends. Online means the server is ready on this PC. Only an outside connection can confirm the router path.
 6. To play on your own host, click **Launch Game** and choose **Multiplayer → My private server → Select Server**. Select a survivor and click **Join Game**. You can also leave the server running without launching the game.
 
-**Anyone who can reach an open server can join it and use `/admin`.** Everyone starts as a regular survivor without free crates. The command enables F8, including world settings. For a private game set a password before hosting. Stop the host before changing or removing the password. The change keeps saved characters intact. A protected server still publishes its lock status and player count to people with the address.
+**An open server lets anyone who can reach it join.** For a private game, set a password before hosting. Stop the host to change or remove the password. This preserves saved characters. A protected server still publishes its lock status and player count.
+
+## Admin access and moderation
+
+Open **Host Server → Manage players**. Look up a current or past player by name, survivor or player number. The list includes visitors still choosing a character. Check their survivor and number before you act, especially if two names match.
+
+- **Promote** lets the player type `/admin` to enable F8, including world settings. Type it again to return to survival. Everyone starts in normal survival mode with no free cosmetic crates. The local host always has access.
+- **Revoke admin** closes active tools and blocks `/admin`, even if **Allow everyone to use /admin** is on. That switch starts off. **Use default** clears an individual override. These controls work while hosting.
+- **Kick** ends just the selected visit. The player can reconnect.
+- **Ban** disconnects the login and blocks future visits. Filter by **Banned** and use **Unban** to allow that login back under the default admin rule. Banning keeps the survivor and inventory. A new installation can have a different login. Use a private password to control admission.
+- Removing the server from Multiplayer keeps the Windows-protected login on that installation. Joining the same host again uses that login. A recovery code can replace a lost login.
 
 ## Guest
 
@@ -44,7 +54,7 @@ Eight is the default. Larger groups are more likely to see lag or instability, e
 
 ## Returning on a new PC
 
-The host stops the server and opens **Players**. Confirm the correct survivor, choose **Copy recovery code**, and send it only to that person. It replaces their previous access. The player opens **Multiplayer**, selects **Edit** or **Add Server**, and clicks **Paste** beside the IP address. Choose **Save** for an existing entry or **Add Server** to create one. Recovering a survivor this way keeps the character and inventory. A recovery code restores only that survivor. Enter the current server password if prompted.
+The host stops the server and opens **Manage players**. Confirm the correct survivor, choose **Copy recovery code**, and send it only to that person. It replaces their previous access. The player opens **Multiplayer**, selects **Edit** or **Add Server**, and clicks **Paste** beside the IP address. Choose **Save** for an existing entry or **Add Server** to create one. Recovering a survivor this way keeps the character and inventory. A recovery code restores only that survivor. Enter the current server password if prompted.
 
 ## If a friend sees Offline
 
@@ -56,4 +66,4 @@ The host stops the server and opens **Players**. Confirm the correct survivor, c
 
 ## When finished
 
-Have everyone exit H1Z1 normally. If you are on the launcher's home screen, open **Manage Server**. Wait for the guest links to disconnect, click **Stop host** and wait for saving to finish. Closing the dashboard alone can leave the server running. Disable the router rule when no longer needed. The launcher never changes router or firewall settings. To revoke a saved login, stop the host and use **Players → Revoke access**. The survivor stays saved. To prevent a new login, set a new password and share it only with the people who should have it.
+Have everyone exit H1Z1 normally. If you are on the launcher's home screen, open **Manage Server**. Wait for the guest links to disconnect, click **Stop host** and wait for saving to finish. Closing the dashboard alone can leave the server running. Disable the router rule when no longer needed. The launcher never changes router or firewall settings. To revoke a saved login, stop the host and use **Manage players → Revoke login**. The survivor stays saved. To prevent a new login, set a new password and share it only with the people who should have it.

@@ -6,11 +6,14 @@ internal sealed class Dashboard:Shell {
     readonly TextBlock status=Text("",14,Muted),head=Text("",22,TextColor,true);
     readonly TextBlock counts=Text("",13,Muted),signal=Text("",12,Green,true),backupLabel=Text("",12.5,Muted);
     readonly TextBlock online=Text("0 / 1",28,TextColor,true),uptime=Text("—",19,TextColor,true),logTitle=LabelOf("Server log");
-    readonly TextBlock lastSave=Text("No saves this session",12.5,Muted),accessState=Text("",14,Gold,true);
+    readonly TextBlock lastSave=Text("No saves this session",12.5,Muted),accessState=Text("",14,Notice,true);
     readonly TextBlock note=Text("",13,Muted),description=Text("",13.5,Muted);
     readonly TextBlock roster=Text("",13,Green,true),limitHint=Text("",12.5,Muted);
     readonly ListBox events=new(){Height=204,IsHitTestVisible=true};
     readonly Button version,play,start,stop,restart,backup,restore,config,friends,copy,network,saveLimit,password,recover;
+    readonly CheckBox everyone=new(){Content="Allow everyone to use /admin"};
+    PlayerRules permissions=PlayerRules.Initial;
+    bool permissionsError;
     readonly TextBlock networkMode=Text("",14,TextColor,true);
     string? localIp;
     readonly TextBox limit=new(){MaxLength=10,Text="8",TextAlignment=TextAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};
@@ -19,19 +22,20 @@ internal sealed class Dashboard:Shell {
     bool hasSettingsError;
     readonly ComboBox saves=new(){VerticalContentAlignment=VerticalAlignment.Center,Height=32,Width=138};
     readonly StackPanel privateControls;
-    readonly Border offlineHelp;
+    readonly Border offlineHelp,joinHelp;
     readonly DispatcherTimer timer;
     string mode="coop",job="",last="",profileTitle="",eventKey="";
     string? publicIp;
     Process? controller;
     bool busy,playing,done;
     HostState? info;
-    const int HomeWidth=682,HomeHeight=354,HostWidth=936,HostHeight=811;
-    const string HomeHint="Choose your world in the H1Z1 main menu.";
-    readonly StackPanel homePage,hostPage,maintenance;
+    const int HomeWidth=960,HomeHeight=574,HostWidth=958,HostHeight=836;
+    const string HomeHint="Just Survive     /     December 22, 2016";
+    readonly Grid homePage,hostPage;
+    readonly StackPanel maintenance;
     readonly Button launchGame,hostServer,back,more;
     readonly TextBlock homeStatus=Text(HomeHint,14,Muted),homeVersion=Text("",12.5,Muted);
-    readonly TextBlock launchLabel=Text("Launch Game",19,Ink,true),hostLabel=Text("Host Server",19,TextColor,true);
+    readonly TextBlock launchLabel=Text("Launch Game",19,TextColor,true),hostLabel=Text("Host Server",19,TextColor,true);
     bool hostingPage,hostSettingsLoaded;
     string? serverHint;
     string Storage=>saves.SelectedIndex switch{1=>"solo",2=>"lab",_=>"coop"};
@@ -41,10 +45,9 @@ internal sealed class Dashboard:Shell {
     string Backups=>Path.Combine(StorageDir,"Backups");
     string Config=>Path.Combine(StorageDir,"Server","Config","solo.yaml");
     public Dashboard():base(HomeWidth,HomeHeight){
-        Title="Z1 Survival Launcher";
-        var hero=Hero("H1Z1     /     December 22, 2016",123,"Z1 SURVIVAL","L A U N C H E R");
-        start=ButtonOf("Start Hosting",()=>Run("start"));
-        start.Foreground=Green;start.BorderBrush=Paint("#40665F");
+        Title=Brand.Name;
+        var hero=Hero("Just Survive     /     December 2016",112,"Host server",horizon:.275);
+        start=ButtonOf("Start Hosting",()=>Run("start"),true);
         stop=ButtonOf("Stop host",()=>Run("stop"));
         restart=ButtonOf("Restart",()=>Run("restart"));
         ToolTipService.SetShowOnDisabled(stop,true);ToolTipService.SetShowOnDisabled(restart,true);
@@ -59,18 +62,38 @@ internal sealed class Dashboard:Shell {
             OpenHosting,false);
         launchGame.ToolTip="Open the H1Z1 main menu";
         hostServer.ToolTip="Set up your server or manage a running host";
-        var choices=Pair(Gap(launchGame,r:7),Gap(hostServer,l:7));
-        choices.ColumnDefinitions[1].Width=new GridLength(1,GridUnitType.Star);
-        homeStatus.MaxHeight=44;homeStatus.TextTrimming=TextTrimming.CharacterEllipsis;
+        var choices=Stack(launchGame,Gap(hostServer,12));
+        choices.Width=288;
+        var backdrop=new Grid{Background=Brand.Scene(),ClipToBounds=true};
+        var rim=new LinearGradientBrush(Color.FromArgb(72,0,0,0),Color.FromArgb(0,0,0,0),0);
+        rim.GradientStops.Add(new GradientStop(Color.FromArgb(0,0,0,0),.56));
+        backdrop.Children.Add(new Border{Background=rim});
+        var caption=Text("J U S T   S U R V I V E",15,TextColor,true);
+        caption.HorizontalAlignment=HorizontalAlignment.Center;
+        var rule=new Border{Background=Red,Height=2,Width=35};
+        var rule2=new Border{Background=Red,Height=2,Width=35};
+        var lockup=Pair(rule,Pair(caption,rule2,40),40,true);lockup.Width=248;
+        var controls=Stack(Brand.Emblem(210,true),Gap(lockup,2,32),choices);
+        controls.VerticalAlignment=VerticalAlignment.Center;
+        controls.HorizontalAlignment=HorizontalAlignment.Left;
+        controls.Margin=new Thickness(58,0,0,38);
+        backdrop.Children.Add(controls);
+        homeStatus.MaxHeight=40;homeStatus.TextTrimming=TextTrimming.CharacterEllipsis;
         homeStatus.VerticalAlignment=homeVersion.VerticalAlignment=VerticalAlignment.Center;
-        var homeFoot=Pair(Gap(homeStatus,r:8),homeVersion);
-        homePage=Stack(Hero("H1Z1     /     December 22, 2016",169,"Z1 SURVIVAL","L A U N C H E R"),
-            Gap(Stack(choices,Gap(homeFoot,16)),20,0,23,23));
+        homeVersion.FontFamily=new FontFamily("Consolas");
+        var homeFoot=Pair(Gap(homeStatus,r:10),homeVersion);
+        var foot=new Border{VerticalAlignment=VerticalAlignment.Bottom,Height=46,BorderBrush=Paint("#45504A49"),
+            BorderThickness=new(0,1,0,0),Background=Paint("#DC09090A"),Padding=new(24,0,24,0),Child=homeFoot};
+        backdrop.Children.Add(foot);
+        homePage=Frame(backdrop);
         play=ButtonOf("Launch Game",()=>_=Launch(),true);
-        play.FontSize=17;play.Height=51;play.Width=227;
+        play.FontSize=16;play.Height=46;play.Width=152;
         play.VerticalAlignment=VerticalAlignment.Center;play.HorizontalAlignment=HorizontalAlignment.Right;
         hero.Children.Add(Gap(play,r:24));
-        friends=ButtonOf("Players",ManageFriends);
+        friends=ButtonOf("Manage players",ManageFriends);
+        everyone.Style=(Style)FindResource("Switch");
+        everyone.ToolTip="When off, only you and promoted players can use /admin. Individual revocations still apply.";
+        everyone.Click+=(_,_)=>ChangeEveryone();
         copy=ButtonOf("Copy IP",CopyIp);
         password=ButtonOf("Set password",ChangePassword);
         ToolTipService.SetShowOnDisabled(password,true);
@@ -85,13 +108,14 @@ internal sealed class Dashboard:Shell {
         var hostRow=Pair(Gap(networkMode,r:8),Across(network,copy),277);
         var title=Text("Max players",14,TextColor,true);
         title.VerticalAlignment=VerticalAlignment.Center;
-        var entry=Pair(Gap(limit,r:8),saveLimit,88);
-        var limitRow=Pair(Pair(title,Gap(entry,r:8),216),friends,129);
+        var entry=Pair(Gap(limit,r:8),saveLimit,135);
+        var limitRow=Pair(title,entry,277);
+        var adminRow=Pair(Gap(everyone,r:8),friends,164);
         accessState.VerticalAlignment=VerticalAlignment.Center;
         var accessLabel=Text("Who can join",14,TextColor,true);
         accessLabel.VerticalAlignment=VerticalAlignment.Center;
         var accessRow=Pair(Pair(accessLabel,accessState,121,true),password,164);
-        privateControls=Stack(Gap(hostRow,9,0),Gap(accessRow,8),Gap(limitRow,8,3),limitHint);
+        privateControls=Stack(Gap(hostRow,9,0),Gap(accessRow,8),Gap(limitRow,8,3),limitHint,Gap(adminRow,5));
         saves.Items.Add("Host backups");saves.Items.Add("Solo backups");
         if(UpdateInstall.Development(Files.Root))saves.Items.Add("Test backups");
         saves.SelectedIndex=0;
@@ -106,29 +130,36 @@ internal sealed class Dashboard:Shell {
         maintenance=Stack(Gap(Pair(saves,Gap(backupLabel,6)),8,6),Across(backup,restore),Gap(Across(config,logs,graphics),6));
         maintenance.Visibility=Visibility.Collapsed;
         recover.MinHeight=30;recover.Height=30;recover.FontSize=12.5;recover.Padding=new(10,3,10,3);
-        var actions=Stack(view,Gap(Pair(more,Gap(recover,l:6)),9),maintenance);
+        var joinLabel=LabelOf("Joining your world");
+        joinLabel.Foreground=Notice;
+        joinHelp=Card(Stack(joinLabel,
+            Gap(Text("You",13,TextColor,true),3,0),
+            Text("Launch Game  →  Multiplayer  →  My private server",13,Muted),
+            Gap(Text("Friends",13,TextColor,true),3,0),
+            Text("Multiplayer  →  Add Server  →  Enter the IP you share",13,Muted)),10);
+        var actions=Stack(view,Gap(Pair(more,Gap(recover,l:6)),9),maintenance,Gap(joinHelp,9));
         var counter=Pair(Stack(LabelOf("Players in world"),online),Stack(LabelOf("Uptime"),Gap(uptime,5)),121);
         var log=Pair(logTitle,Gap(lastSave));
         events.BorderThickness=new(0);events.FontSize=12.5;events.IsHitTestVisible=true;
         var style=new Style(typeof(ListBoxItem),(Style)FindResource(typeof(ListBoxItem)));
         style.Setters.Add(new Setter(PaddingProperty,new Thickness(4,4,4,5)));
         style.Setters.Add(new Setter(FontSizeProperty,12.5));events.ItemContainerStyle=style;
-        events.Height=252;
+        events.Height=319;
         offlineHelp=Card(note,10);offlineHelp.Background=Ink;offlineHelp.BorderThickness=new(0);
-        roster.TextTrimming=TextTrimming.CharacterEllipsis;roster.MaxHeight=36;
+        roster.TextTrimming=TextTrimming.CharacterEllipsis;roster.MaxHeight=36;roster.TextWrapping=TextWrapping.NoWrap;
         var panel=Card(Stack(counter,Gap(roster,0,10),log,Gap(events,8,12),offlineHelp),15);
         var body=Pair(Gap(actions,r:16),panel,363);
-        status.MinHeight=40;status.MaxHeight=49;status.TextTrimming=TextTrimming.CharacterEllipsis;
+        status.MinHeight=40;status.MaxHeight=40;status.TextTrimming=TextTrimming.CharacterEllipsis;
         version=ButtonOf("",()=>_=Updates());version.FontSize=12.5;version.MinHeight=29;version.Height=30;
         version.Padding=new Thickness(11,2,11,3);
         RefreshVersion();
         back=ButtonOf("‹   Back",ShowHome);back.MinHeight=30;back.Height=30;back.Width=90;back.Padding=new(8,3,8,3);
         back.HorizontalAlignment=HorizontalAlignment.Left;
         var help=Pair(back,version);
-        hostPage=Stack(hero,Gap(Stack(help,Gap(body,9),Gap(Card(status,10),12)),9,6,22,22));
+        hostPage=Frame(Stack(hero,Gap(Stack(help,Gap(body,9),Gap(Card(status,10),12)),9,6,22,22)));
         Present(false);
         SetNetwork(null);
-        Note(status,"Set a password before starting a private server. Anyone who joins can use /admin.");
+        Note(status,"Your hosted world and single-player world save separately.");
         PreviewKeyDown+=(_,e)=>{
             if(hostingPage&&e.Key==System.Windows.Input.Key.Escape&&!saves.IsDropDownOpen){
                 e.Handled=true;ShowHome();
@@ -140,15 +171,20 @@ internal sealed class Dashboard:Shell {
         Closed+=(_,_)=>{leaving=true;timer.Stop();controller?.Dispose();};
         Update();
     }
-    static Button HomeAction(string name,TextBlock label,string icon,Action action,bool primary){
-        var button=ButtonOf("",action,primary);
-        button.Name=name;button.Height=62;
-        var mark=new System.Windows.Shapes.Path{Data=Geometry.Parse(icon),Fill=primary?Ink:Green,
-            Stretch=Stretch.Uniform,Height=21,Width=22,VerticalAlignment=VerticalAlignment.Center};
-        var content=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        content.Children.Add(mark);content.Children.Add(Gap(label,l:12));
-        button.Content=content;
-        System.Windows.Automation.AutomationProperties.SetName(button,label.Text);
+    Button HomeAction(string name,TextBlock label,string icon,Action action,bool primary){
+        var button=ButtonOf("",action);
+        button.Name=name;button.Style=(Style)FindResource("HomeButton");
+        button.Background=(Brush)FindResource(primary?"PlayRed":"HostBlack");
+        button.BorderBrush=Paint(primary?"#DF3739":"#756F70");
+        button.Tag=Brand.Grain;
+        var mark=new System.Windows.Shapes.Path{Data=Geometry.Parse(icon),Fill=TextColor,
+            Stretch=Stretch.Uniform,Height=20,Width=20,VerticalAlignment=VerticalAlignment.Center};
+        var arrow=new System.Windows.Shapes.Path{Data=Geometry.Parse("M 0 0 L 6 6 0 12"),Stroke=TextColor,
+            StrokeThickness=1.7,Opacity=.82,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+        label.FontFamily=new FontFamily("Impact");label.FontSize=23;label.VerticalAlignment=VerticalAlignment.Center;
+        label.Text=label.Text.ToUpperInvariant();
+        button.Content=Gap(Pair(Pair(mark,label,39,true),arrow,16),l:22,r:18);
+        System.Windows.Automation.AutomationProperties.SetName(button,primary?"Launch Game":"Host Server");
         return button;
     }
     void LaunchMessage(string text,bool error=false){
@@ -182,12 +218,7 @@ internal sealed class Dashboard:Shell {
         hostingPage=host;
         var page=host?hostPage:homePage;
         double width=host?HostWidth:HomeWidth,height=host?HostHeight:HomeHeight;
-        double scale=Math.Min(1,Math.Min((work.Width-28)/(width-16),(work.Height-54)/(height-39)));
-        page.LayoutTransform=scale<1?new ScaleTransform(scale,scale):Transform.Identity;
-        MinWidth=MinHeight=0;
-        Width=MinWidth=Math.Ceiling((width-16)*scale)+16;
-        Height=MinHeight=Math.Ceiling((height-39)*scale)+39;
-        Content=page;
+        SizePage(page,width,height,work);
         if(place){
             Left=Math.Clamp(x-Width/2,work.Left,Math.Max(work.Left,work.Right-Width));
             Top=Math.Clamp(y-Height/2,work.Top,Math.Max(work.Top,work.Bottom-Height));
@@ -206,7 +237,7 @@ internal sealed class Dashboard:Shell {
             limit.Text=maxPlayers.ToString();
             hostSettingsLoaded=true;
         }
-        ReadAccess();
+        ReadAccess();ReadPermissions();
         if(localIp==null){
             try{localIp=Invite.Addresses().FirstOrDefault();}
             catch(System.Net.NetworkInformation.NetworkInformationException){localIp=null;}
@@ -221,21 +252,53 @@ internal sealed class Dashboard:Shell {
     void ToggleMaintenance(){
         bool show=maintenance.Visibility!=Visibility.Visible;
         maintenance.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        joinHelp.Visibility=show?Visibility.Collapsed:Visibility.Visible;
         more.Content=show?"Hide backup tools":"Backups and maintenance";
         if(!show)saves.SelectedIndex=0;
         Update();
     }
+    // Exercise the real controls without creating or displaying a window.
+    void CheckLayout(){
+        var page=hostingPage?hostPage:homePage;
+        var w=hostingPage?HostWidth:HomeWidth;
+        var h=hostingPage?HostHeight:HomeHeight;
+        static IEnumerable<FrameworkElement> Interactive(DependencyObject parent){
+            foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<FrameworkElement>()){
+                if(child.Visibility!=Visibility.Visible)continue;
+                if(child is Button or ComboBox or TextBox or CheckBox)yield return child;
+                else foreach(var nested in Interactive(child))yield return nested;
+            }
+        }
+        var sizes=new[]{new Size(1920,1040),new Size(1366,690),new Size(1024,610),new Size(800,530)};
+        foreach(var work in sizes){
+            SizePage(page,w,h,new Rect(work));
+            var bounds=new Size(Width,Height);
+            page.Measure(bounds);page.Arrange(new Rect(bounds));page.UpdateLayout();
+            if(Width>work.Width||Height>work.Height)throw new InvalidOperationException("Window exceeds work area.");
+            var expected=new Rect(-1,-1,Width+2,Height+2);
+            foreach(var child in Interactive(page)){
+                var hit=child.TransformToAncestor(page).TransformBounds(new Rect(child.RenderSize));
+                hit=page.LayoutTransform.TransformBounds(hit);
+                if(hit.Width<20||hit.Height<17||!expected.Contains(hit))
+                    throw new InvalidOperationException("Launcher control outside the window: "+child.GetType().Name+" "+hit);
+            }
+            var footer=hostingPage?status:homeStatus;
+            var text=footer.TransformToAncestor(page).TransformBounds(new Rect(footer.RenderSize));
+            if(page.LayoutTransform.TransformBounds(text).Bottom>Height-3)throw new InvalidOperationException("Launcher footer clipped.");
+        }
+        SizePage(page,w,h,SystemParameters.WorkArea);
+    }
     internal void CheckNavigation(string files){
         void Click(Button target)=>target.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,target));
-        CheckHome();
+        CheckHome();CheckLayout();
         Preview(Path.Combine(files,"dashboard.png"));
         Click(hostServer);
         if(!hostingPage||Content!=hostPage||maintenance.Visibility!=Visibility.Collapsed)
             throw new InvalidOperationException("Host setup did not open in the dashboard.");
-        Preview(Path.Combine(files,"host-setup.png"));
+        CheckLayout();Preview(Path.Combine(files,"host-setup.png"));
         Click(more);
         if(maintenance.Visibility!=Visibility.Visible)throw new InvalidOperationException("Missing backup tools.");
-        Preview(Path.Combine(files,"maintenance.png"));
+        CheckLayout();Preview(Path.Combine(files,"maintenance.png"));
         Click(back);
         CheckHome();
     }
@@ -245,7 +308,7 @@ internal sealed class Dashboard:Shell {
             foreach(var child in LogicalTreeHelper.GetChildren(page).OfType<DependencyObject>())
                 foreach(var other in Actions(child))yield return other;
         }
-        if(hostingPage||Content!=homePage||!Actions(homePage).SequenceEqual(new[]{launchGame,hostServer})||
+        if(hostingPage||Content!=homePage||Title!=Brand.Name||!Actions(homePage.Children[1]).SequenceEqual(new[]{launchGame,hostServer})||
            homePage.IsAncestorOf(saves)||homePage.IsAncestorOf(version)||maintenance.Visibility==Visibility.Visible)
             throw new InvalidOperationException("Unexpected launcher home screen.");
     }
@@ -262,11 +325,11 @@ internal sealed class Dashboard:Shell {
     void HostGuide(bool ready){
         head.Text=ready?"Your server":"Host a game";
         if(ready)description.Text=publicIp!=null?
-            "Click Copy public IP and send it privately. To play here, click Launch Game and choose My private server.":
-            "Click Copy LAN IP for friends on this network. Use Launch Game and choose My private server to play here.";
+            "Copy your public IP and share it privately. Keep TCP 31117 forwarded to this PC while you host.":
+            "Copy your LAN IP for friends on this network. For other networks, choose Internet via router in Network setup.";
         else description.Text=publicIp!=null?
             "Forward TCP 31117 to this PC, then click Start Hosting. Network setup shows the exact router settings.":
-            "For friends in other homes, choose Network setup → Internet via router. For this network, click Start Hosting.";
+            "For friends on another network, choose Network setup → Internet via router. To play on this network, click Start Hosting.";
     }
     void ChooseNetwork()=>Try(()=>{
         if(localIp is not string local)throw new IOException("Choose a local IPv4 network first.");
@@ -287,7 +350,7 @@ internal sealed class Dashboard:Shell {
         version.Content=available==null?"v"+UpdateInstall.Label+"   ·   Updates":"Update to "+available.Label;
         version.ToolTip=available==null?"Check GitHub for a newer release":"Update launcher and private server";
         homeVersion.Text=available==null?"v"+UpdateInstall.Label:"Update available";
-        homeVersion.Foreground=available==null?Muted:Gold;
+        homeVersion.Foreground=available==null?Muted:Notice;
         Accent(version,available!=null);
     }
     async Task CheckVersion(bool manual=false){
@@ -365,10 +428,12 @@ internal sealed class Dashboard:Shell {
             if(busy)Poll();
             version.IsEnabled=!busy&&!playing&&!checkingPlay&&lookup==null;
             play.IsEnabled=launchGame.IsEnabled=!busy&&!playing&&!checkingPlay;
-            play.Content=launchLabel.Text=playing?"Game running":checkingPlay?"Checking…":"Launch Game";
+            string action=playing?"Game running":checkingPlay?"Checking…":"Launch Game";
+            play.Content=action;launchLabel.Text=action.ToUpperInvariant();
+            System.Windows.Automation.AutomationProperties.SetName(launchGame,action);
             hostServer.IsEnabled=back.IsEnabled=!busy&&!checkingPlay;
             more.IsEnabled=!busy;
-            hostLabel.Text=idle?"Host Server":"Manage Server";
+            hostLabel.Text=idle?"HOST SERVER":"MANAGE SERVER";
             System.Windows.Automation.AutomationProperties.SetName(hostServer,hostLabel.Text);
             var summary=idle?null:ready?"Server online     •     "+info!.InWorld+" / "+(info.Capacity==0?"∞":info.Capacity.ToString())+" players":
                 info?.State=="starting"?"Starting your server…":info?.State=="stopping"?"Saving your server…":"Check server status under Manage Server.";
@@ -381,7 +446,7 @@ internal sealed class Dashboard:Shell {
             bool other=new[]{"solo","coop","lab"}.Where(m=>m!=mode).Any(m=>File.Exists(Path.Combine(Files.State(m),"owner.json")));
             bool coop=mode=="coop";
             signal.Text=ready?"●  ONLINE":idle?"○  STOPPED":info?.State=="starting"?"●  STARTING":info?.State=="stopping"?"●  SAVING":"●  CHECK LOGS";
-            signal.Foreground=ready?Green:idle?Muted:Gold;
+            signal.Foreground=ready?Green:idle?Muted:Notice;
             counts.Text=ready?$"{info!.Npcs} NPCs     /     {info.Vehicles} vehicles"+(coop?"     /     "+info.Guests+" connected remotely":""):
                 other?"Another world is running. Stop it before switching.":coop?"A persistent world for you and your friends":"This computer only   /   Z1";
             bool canHost=!coop||localIp!=null;
@@ -389,12 +454,13 @@ internal sealed class Dashboard:Shell {
             bool worldIdle=!busy&&!playing&&!File.Exists(Path.Combine(Files.State(Storage),"owner.json"));
             saves.IsEnabled=!busy;
             profileTitle=Storage switch {"coop"=>"Private world","lab"=>"Test world",_=>"Solo world"};
-            start.IsEnabled=!busy&&!playing&&idle&&!other&&canHost&&!identityError;
+            start.IsEnabled=!busy&&!playing&&idle&&!other&&canHost&&!identityError&&!permissionsError;
             stop.IsEnabled=!busy&&!playing&&empty&&!connected;
             restart.IsEnabled=stop.IsEnabled&&canHost;
             network.IsEnabled=!busy&&canHost&&(idle||ready);
             copy.IsEnabled=ready;
             friends.IsEnabled=!busy&&(idle||ready);
+            everyone.IsEnabled=friends.IsEnabled&&!permissionsError;
             password.IsEnabled=!busy&&idle&&!identityError;
             password.ToolTip=idle?"Leave the server open or set a password for players.":"Stop the host to change its password.";
             limit.IsEnabled=!busy&&(idle||ready);
@@ -444,6 +510,7 @@ internal sealed class Dashboard:Shell {
         var names=players!=null&&players.Server==server?.Id&&Files.Now-players.At<3000?
            string.Join("  ·  ",players.Players.Select(p=>p.Name+(p.Admin?" (admin)":""))):"";
         roster.Text=names.Length>0?names:server==null?"Server offline":server.Clients>0?"Connecting…":"Waiting for players";
+        roster.Foreground=server==null?Muted:Green;
         roster.ToolTip=roster.Text;
         string version=value?.Id+"-"+value?.Events?.FirstOrDefault()?.At;
         if(version!=eventKey){
@@ -466,7 +533,7 @@ internal sealed class Dashboard:Shell {
             value==1?"Only you can join. Raise the limit to invite friends.":
             unstable?(value==0?"Unlimited. ":"")+"Above 8 players, lag or instability is more likely.":
             "You + "+(value-1)+(value==2?" friend.":" friends.")+" Enter 0 for Unlimited.";
-        limitHint.Foreground=!valid||unstable||hasSettingsError?Gold:Muted;
+        limitHint.Foreground=!valid||unstable||hasSettingsError?Notice:Muted;
         saveLimit.IsEnabled=limit.IsEnabled&&valid&&(value!=maxPlayers||hasSettingsError);
     }
     void StoreLimit(bool explicitClick){
@@ -483,7 +550,25 @@ internal sealed class Dashboard:Shell {
     void ManageFriends()=>Try(()=>{
         string? share=publicIp??localIp;
         new FriendsWindow(share,File.Exists(Path.Combine(Dir,"owner.json"))){Owner=this}.ShowDialog();
+        ReadPermissions();
     });
+    void ReadPermissions(){
+        try{
+            permissions=PlayerRules.Load(Dir);
+            permissionsError=false;
+        }catch(Exception e){permissionsError=true;Note(status,e.Message,true);}
+        everyone.IsChecked=permissions.AllowEveryone;ShowAccess();
+    }
+    void ChangeEveryone(){
+        var enable=everyone.IsChecked==true;
+        try{
+            if(enable&&MessageBox.Show(this,"Allow all players to use /admin and F8?\n\nThey can spawn items and change your world and server settings. Individual admin revocations still apply.",
+                Brand.Name,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            permissions=(permissions with {AllowEveryone=enable}).Save(Dir);
+            Note(status,enable?"Everyone can enable /admin except players you explicitly revoked.":"Only you and promoted players can use /admin. Other active admin sessions will end.");
+        }catch(Exception e){Note(status,e.Message,true);}
+        finally{ReadPermissions();}
+    }
     void ReadAccess(){
         try{passwordSet=Invite.HasPassword;identityError=false;}
         catch{identityError=true;}
@@ -491,11 +576,13 @@ internal sealed class Dashboard:Shell {
     }
     void ShowAccess(){
         accessState.Text=identityError?"Check saved access":passwordSet?"Password required":"Open to anyone";
-        accessState.Foreground=identityError?Error:passwordSet?Green:Gold;
+        accessState.Foreground=identityError?Error:passwordSet?Green:Notice;
         password.Content=passwordSet?"Change password":"Set password";
         note.Text=identityError?"This Windows user can’t read the host identity. Hosting is disabled to protect the world.":
-            passwordSet?"Share the IP and password privately. Friends choose Add Server in the H1Z1 main menu.":
-            "Players can join by IP at the H1Z1 main menu. Anyone who connects can use /admin.";
+            permissionsError?"Check the saved player rules before hosting.":
+            permissions.AllowEveryone?"Everyone can use /admin and F8 unless you revoke their admin access.":
+            "Only you and promoted players can use /admin. Everyone starts in survival mode.";
+        note.Foreground=permissions.AllowEveryone||permissionsError||identityError?Notice:Muted;
     }
     void ChangePassword()=>Try(()=>{
         ReadAccess();
@@ -504,15 +591,16 @@ internal sealed class Dashboard:Shell {
         if(window.ShowDialog()!=true)return;
         ReadAccess();
         if(identityError)throw new IOException("Could not verify the saved access setting.");
-        Note(status,passwordSet?"Password saved. Friends enter it in the game’s main menu.":"Password removed. Anyone who can reach this server can join and use /admin.");
+        Note(status,passwordSet?"Password saved. Friends enter it in the game’s main menu.":"Password removed. Open access does not change admin permissions.");
     });
     void CapacityStatus(){
         var board=mode=="coop"&&info!=null?Files.Read<JoinBoard>(Path.Combine(Dir,"pending.json")):null;
         if(board==null||board.Server!=info?.Id)return;
+        if(board.PolicyError){Note(status,"Host paused guest access. Check the saved player rules.",true);}
         if(passwordSet!=board.Password){passwordSet=board.Password;ShowAccess();}
         if(board.Requested!=board.Capacity){
             limitHint.Text="New joins paused until the group fits your limit of "+board.Requested+".";
-            limitHint.Foreground=Gold;
+            limitHint.Foreground=Notice;
         }
     }
     void CopyIp()=>Try(()=>{
@@ -532,6 +620,7 @@ internal sealed class Dashboard:Shell {
         string[] lines=["Entered the world","Character sent","Character loaded","Zone login","Entering Z1","Character selection","Server list requested","Login received"];
         PaintServer(new("preview",0,"ready","",3,3,112,36,3,now,false,false,3,now-962000,now-26000,lines.Select((t,i)=>new ServerEvent(now-2000-i*3100,t)).ToArray(),0));
         roster.Text="Harbor   ·   Juniper   ·   Maple";
+        Note(status,"Your server is online. Ask everyone to leave the world before stopping or restarting it.");
         if(internet){maxPlayers=0;limit.Text="0";online.Text="3 / ∞";}
     }
     void Run(string command,string? arg=null){

@@ -30,7 +30,7 @@ function remote(row){
   const online=info?.version===1&&info.build===1537083&&friends.valid(info.capacity)&&friends.valid(info.total)&&(!info.capacity||info.total<=info.capacity);
   const waitSeconds=online&&Number.isInteger(info.waitSeconds)?Math.min(61,Math.max(0,info.waitSeconds)):0;
   const password=online&&info.password===true;
-  const paired=online&&(info.paired===true||info.direct===true&&info.fresh===true&&!password),available=paired&&!waitSeconds&&!info.taken&&(!info.capacity||info.total<info.capacity)&&
+  const paired=online&&!info.banned&&(info.paired===true||info.direct===true&&info.fresh===true&&!password),available=paired&&!waitSeconds&&!info.taken&&(!info.capacity||info.total<info.capacity)&&
     Number.isInteger(info.available)&&info.available>0&&info.available<=friends.available(info.capacity,0);
   const a=info?.avatar;
   const player=paired&&info.paired===true&&a&&sameGuid(a.id,a.id)&&safeName(a.name)&&Number.isInteger(a.model)&&['1','2'].includes(String(a.gender))?

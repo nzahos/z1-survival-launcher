@@ -6,12 +6,12 @@ internal sealed class InstallWindow:Shell {
     readonly TextBlock status=Text("Sign in to Steam with the account that owns Just Survive. Setup gets the server tools for you. Allow 28 GB for the download and installation.",13,Muted);
     readonly Button action,watch;
     readonly StackPanel form;
-    readonly ProgressBar bar=new(){Minimum=0,Maximum=100,Height=5,Background=Line,Foreground=Gold,BorderThickness=new(0)};
+    readonly ProgressBar bar=new(){Minimum=0,Maximum=100,Height=5,Background=Line,Foreground=Red,BorderThickness=new(0)};
     readonly DispatcherTimer timer;
     readonly CancellationTokenSource cancel=new();
     bool checking,installing,finished,waiting;
     public InstallWindow():base(666,684) {
-        Title="Z1 Survival Setup";
+        Title="H1Z1 Launcher Setup";
         status.MinHeight=46;
         action=ButtonOf("Install H1Z1",()=>_=Install(),true);
         watch=ButtonOf("Copy command & open Steam",OpenSteam);
@@ -33,6 +33,11 @@ internal sealed class InstallWindow:Shell {
         SetBody(Stack(header,Gap(Stack(form,Gap(bar,16,10),status,Gap(buttons,5)),18,8,24,24)));
         timer=Clock(4000,()=>_=Probe());
         Closing+=ClosingCheck;Closed+=(_,_)=>timer.Stop();
+    }
+    internal void PreviewSetup(string file){
+        source.Text=@"C:\Program Files (x86)\Steam\steamapps\content\app_295110\depot_295111";
+        dest.Text=@"D:\Games\H1Z1 - December 2016";
+        Preview(file);
     }
     FrameworkElement Browse(TextBox field,bool destination) =>Pair(Gap(field,r:8),ButtonOf("Browse",()=>{
         var select=new OpenFolderDialog{Title=destination?"Choose the parent folder for H1Z1":"Select depot_295111"};
@@ -76,9 +81,9 @@ internal sealed class InstallWindow:Shell {
             await Task.Run(()=>Depot.Install(depot,folder,report,cancel.Token));
             finished=true;bar.Value=100;dest.Text=folder;
             LauncherShortcut.Install(installed);
-            Note(status,"Installed and verified. Open Z1 Survival Launcher and choose Launch Game or Host Server.");
+            Note(status,"Installed and verified. Open H1Z1 Launcher and choose Launch Game or Host Server.");
         } catch(OperationCanceledException){installing=false;Close();}
           catch(Exception e){Note(status,e.Message,true);}
-        finally{installing=false;form.IsEnabled=!finished;action.IsEnabled=true;action.Content=finished?"Open Z1 Survival Launcher":"Install H1Z1";}
+        finally{installing=false;form.IsEnabled=!finished;action.IsEnabled=true;action.Content=finished?"Open H1Z1 Launcher":"Install H1Z1";}
     }
 }

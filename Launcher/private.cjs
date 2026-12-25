@@ -194,25 +194,41 @@ function privateGateway(p,id,ip,debug,options={}) {
     return {slot,code:issue(access.share,slot)};
   });
   const host=friends.hosting(p);
+  const moderation=require('./moderation.cjs').moderation(p,id);
   const contacts=friends.register(p,creds.accessKey||(!persistent?randomBytes(24).toString('hex'):null),keys);
   const available=()=>friends.available(host.requested,sessions.size);
   let closing=false,boardTimer,previousBoard='';
   function board(){
-    const next={server:id,capacity:p.capacity,requested:host.requested,password:gate.locked,active:[...sessions.keys()].sort()};
+    const next={server:id,capacity:p.capacity,requested:host.requested,password:gate.locked,active:[...sessions.keys()].sort(),...moderation.board()};
     const serial=JSON.stringify(next);
     if(serial!==previousBoard){write(pendingFile,next);previousBoard=serial;}
   }
   function updateHost(){
-    try{host.refresh(sessions.size);board();}catch{console.warn('Could not refresh host capacity.');}
+    try{moderation.tick();host.refresh(sessions.size);board();}catch{console.warn('Could not refresh player settings.');}
   }
   function client(stream) {
     stream.on('error',()=>{});
     if(closing||!access.allows(stream.remoteAddress))return stream.destroy();
     stream.setNoDelay(true);stream.setKeepAlive(true,10000);stream.setTimeout(8000,()=>stream.destroy());
     const udp=[],sources=[];
+    let leave,ending=false;
+    function remove(reason){
+      if(ending)return;
+      ending=true;
+      for(const source of sources){
+        const route=routes.get(source);
+        if(route?.stream===stream)route.removed=true;
+      }
+      // Let the zone's normal logout notification reach the game before
+      // closing the tunnel. Incoming traffic stops immediately.
+      setTimeout(()=>{
+        if(!stream.destroyed&&!stream.writableEnded)stream.end(frame(0,{op:reason}));
+        setTimeout(()=>stream.destroy(),500).unref();
+      },180).unref();
+    }
     let owner='',ready=false,lastRequest=0,second=0,load=0,sentMenu=false,compact=false;
     function update(){
-      if(!ready)return;
+      if(!ready||ending)return;
       const status=debug.status(),player=status.players.find(p=>p.slot===owner);
       if(player?.admin&&player.ready) {
         if(!sentMenu)send(0,compact?catalog.small:catalog.plain);
@@ -224,11 +240,12 @@ function privateGateway(p,id,ip,debug,options={}) {
       send(0,{op:'status',status});
     }
     function send(ch,b) {
-      if(stream.destroyed)return;
+      if(stream.destroyed||stream.writableEnded)return;
       if(stream.writableLength>4194304)return stream.destroy();
       stream.write(frame(ch,b));
     }
     stream.once('close',()=>{
+      leave?.();
       if(sessions.get(owner)===stream)sessions.delete(owner);
       for(const sock of udp)if(sock)try{sock.close();}catch{}
       for(const source of sources)if(routes.get(source)?.stream===stream)routes.delete(source);
@@ -238,11 +255,13 @@ function privateGateway(p,id,ip,debug,options={}) {
       // An old bookmark or a recovery code never bypasses a new password.
       const slot=msg?.slot;
       const known=()=>friends.guest(slot)&&equalKey(msg.secret,contacts.credential(slot));
+      if(msg?.version===1&&(msg.op==='access'||msg.op==='join'))moderation.refresh();
       if(msg?.version===1&&msg.op==='info') {
         const status=debug.status();
         const info={op:'info',version:1,build:1537083,total:status.total,direct:true,password:gate.locked,
           capacity:p.capacity===0?0:Math.max(p.capacity,status.total),available:available(),waitSeconds:arrivals.delay()};
-        if(known()&&gate.allowed(slot,msg.pass)){
+        if(known()&&moderation.banned(slot))info.banned=true;
+        else if(!moderation.paused()&&known()&&gate.allowed(slot,msg.pass)){
           info.paired=true;info.taken=sessions.has(slot);
           const rows=JSON.parse(fs.readFileSync(path.join(p.world,'h1emu','single_player_characters2016.json'),'utf8'));
           const c=rows.find(row=>row.privateSlot===slot);
@@ -254,6 +273,8 @@ function privateGateway(p,id,ip,debug,options={}) {
         const peer=stream.remoteAddress,destination=access.destination(peer,msg.address);
         const finish=op=>stream.end(frame(0,{op}));
         if(!destination||!msg.address)return finish('address');
+        if(moderation.paused())return finish('busy');
+        if(known()&&moderation.banned(slot))return finish('banned');
         if(!available())return finish('full');
         const returning=slot!==undefined||msg.secret!==undefined;
         if(returning&&!known())return finish('identity');
@@ -261,6 +282,9 @@ function privateGateway(p,id,ip,debug,options={}) {
           const result=await gate.verify(peer,msg.password);
           if(closing||stream.destroyed)return;
           if(result!=='ok')return finish(result);
+          moderation.refresh();
+          if(moderation.paused())return finish('busy');
+          if(returning&&moderation.banned(slot))return finish('banned');
           if(!available())return finish('full');
         }
         if(returning&&sessions.has(slot))return finish('taken');
@@ -271,32 +295,37 @@ function privateGateway(p,id,ip,debug,options={}) {
       if(msg?.op!=='join'||msg.version!==1||!known()||sessions.has(slot)){
         stream.end(frame(0,{op:'error',text:'Check your saved server or recovery code.'}));return;
       }
+      if(moderation.banned(slot)){stream.end(frame(0,{op:'banned'}));return;}
+      if(moderation.paused()){stream.end(frame(0,{op:'busy'}));return;}
       if(!gate.allowed(slot,msg.pass)){stream.end(frame(0,{op:'password'}));return;}
       if(!available()){stream.end(frame(0,{op:'error',text:'The server is full. Try again when someone leaves.'}));return;}
       const waitSeconds=arrivals.delay();
       if(waitSeconds){stream.end(frame(0,{op:'wait',waitSeconds}));return;}
       contacts.remember(slot,msg.name);
+      leave=moderation.enter(slot,msg.name,remove);
       arrivals.note(slot,'reserve');
       compact=msg.compactMenu===true;
       owner=slot;sessions.set(slot,stream);
       for(const ch of [1,2]) {
-        if(stream.destroyed)return;
+        if(stream.destroyed||ending)return;
         const sock=udp[ch]=dgram.createSocket('udp4');
         sock.on('error',()=>stream.destroy());
         sock.bind(0,local);await once(sock,'listening');
-        if(stream.destroyed){sock.close();return;}
+        if(stream.destroyed||ending){sock.close();return;}
         // Absorb initial zone snapshot bursts on machines with small UDP queues.
         sock.setRecvBufferSize(2*1024*1024);
         const source=local+':'+sock.address().port;sources.push(source);routes.set(source,{slot,ch,stream});
         sock.on('message',b=>send(ch,b));
         sock.connect((options.ports||[0,1115,1117])[ch],local);await once(sock,'connect');
       }
+      if(stream.destroyed||ending)return;
       stream.setTimeout(35000);ready=true;
       send(0,{op:'ready',slot,server:id});
       update();
     }
     let attempted=false;
     const receive=receiver((ch,data)=>{
+      if(ending)return;
       const now=Date.now();
       if(now-second>=1000){second=now;load=0;}
       if((load+=data.length+40)>2097152)throw Error('Private stream is too busy.');
@@ -335,14 +364,14 @@ function privateGateway(p,id,ip,debug,options={}) {
     },
     slot(source,channel) {
       const route=routes.get(source);
-      if(route)return route.ch===channel?route.slot:null;
+      if(route)return !route.removed&&route.ch===channel?route.slot:null;
       if(!/^127\.0\.0\.1:\d+$/.test(source))return null;
       return 'host';
     },
     get active(){return sessions.size;},
     get sharedUpload(){return publicIp!==null&&sessions.size>1;},
     get waitSeconds(){return arrivals.delay();},
-    record:arrivals.note,
+    record:arrivals.note,moderation,
     async stop(){
       closing=true;
       clearInterval(boardTimer);gate.clear();

@@ -89,35 +89,39 @@ internal static class Files {
 // Only retire a link with our original name, target, flags and metadata,
 // after re-opening and verifying the replacement. Never scan the desktop.
 internal static class LauncherShortcut {
-    internal const string Name="Z1 Survival Launcher.lnk";
+    internal const string Name="H1Z1 Launcher.lnk";
+    internal const string PreviousName="Z1 Survival Launcher.lnk";
     internal const string OldName="H1Z1 Classic - Play Solo.lnk";
-    internal const string Description="H1Z1  •  Z1 Survival  •  December 2016";
+    internal const string PreviousDescription="H1Z1  •  Z1 Survival  •  December 2016";
+    internal const string Description="H1Z1 Launcher  •  Just Survive  •  December 2016";
     static string Desktop=>Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
     internal static void Install(string executable)=>Ensure(executable,Desktop,true);
     internal static string? Migrate(){
         try{Ensure(Files.Exe,Desktop,false);return null;}
-        catch(Exception){return "Could not update the old desktop shortcut. You can still use Z1 Survival Launcher.";}
+        catch(Exception){return "Could not update the old desktop shortcut. Open H1Z1 Launcher.exe in the installation folder.";}
     }
     static bool Ordinary(string file)=>File.Exists(file)&&!File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint);
     internal static void Ensure(string executable,string desktop,bool install){
         if(!Path.IsPathFullyQualified(desktop)||!Directory.Exists(desktop)||!Path.IsPathFullyQualified(executable)||!File.Exists(executable))
             throw new IOException("The launcher or desktop folder is unavailable.");
         var previous=Path.Combine(desktop,OldName);
-        if(!install&&!Ordinary(previous))return;
+        var classic=Path.Combine(desktop,PreviousName);
+        if(!install&&!Ordinary(previous)&&!Ordinary(classic))return;
         string target=Path.GetFullPath(executable),root=Path.GetDirectoryName(target)!;
         string file=Path.Combine(desktop,Name);
         var shellType=Type.GetTypeFromProgID("WScript.Shell")??throw new IOException("Desktop shortcuts are unavailable on this PC.");
         dynamic shell=Activator.CreateInstance(shellType)!;
         bool Same(string value,string expected)=>string.Equals(value,expected,StringComparison.OrdinalIgnoreCase);
-        bool Matches(string path,bool legacy){
+        bool Matches(string path,bool legacy,bool renamed=false){
             if(!Ordinary(path))return false;
             dynamic saved=shell.CreateShortcut(path);
             if(!Same((string)saved.TargetPath,target)||(string)saved.Arguments!=(legacy?"--play":""))return false;
-            return !legacy||((string)saved.Description==Description&&Same((string)saved.WorkingDirectory,root)&&
+            return (!legacy&&!renamed)||((string)saved.Description==PreviousDescription&&Same((string)saved.WorkingDirectory,root)&&
                 Same((string)saved.IconLocation,target+",0"));
         }
         bool old=Matches(previous,true);
-        if(!install&&!old)return;
+        bool former=Matches(classic,false,true);
+        if(!install&&!old&&!former)return;
         if(!Path.Exists(file)){
             dynamic link=shell.CreateShortcut(file);
             link.TargetPath=target;link.Arguments="";link.WorkingDirectory=root;
@@ -125,7 +129,7 @@ internal static class LauncherShortcut {
         }
         if(!Matches(file,false))
             throw new IOException("A different shortcut uses that name. Open H1Z1 Launcher.exe from your installation folder.");
-        if(!old)return;
+        if(!old&&!former)return;
         string archive=root;
         foreach(string part in new[]{"State","RetiredShortcuts"}){
             archive=Path.Combine(archive,part);
@@ -133,7 +137,9 @@ internal static class LauncherShortcut {
             if(directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("The shortcut backup folder is linked. Both shortcuts were preserved.");
         }
-        if(Matches(previous,true)&&Matches(file,false))
+        if(former&&Matches(classic,false,true)&&Matches(file,false))
+            File.Move(classic,Path.Combine(archive,"Z1-Survival-Launcher-"+Guid.NewGuid().ToString("N")+".lnk.bak"));
+        if(old&&Matches(previous,true)&&Matches(file,false))
             File.Move(previous,Path.Combine(archive,"Play-Solo-"+Guid.NewGuid().ToString("N")+".lnk.bak"));
     }
 }

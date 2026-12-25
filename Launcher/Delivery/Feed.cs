@@ -141,7 +141,7 @@ namespace Z1Delivery {
         internal static string Cache {
             get {
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Z1 Survival Launcher","Releases");
+                    "H1Z1 Launcher","Releases");
             }
         }
         internal string Extract(string zip,string directory){

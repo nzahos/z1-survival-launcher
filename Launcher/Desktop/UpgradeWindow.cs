@@ -3,14 +3,14 @@ namespace Survival;
 internal sealed class UpgradeWindow:Shell {
     readonly TextBlock status=Text("",13.5,Muted);
     readonly Button update,later;
-    readonly ProgressBar progress=new(){Height=5,Background=Line,Foreground=Gold,BorderThickness=new(0)};
+    readonly ProgressBar progress=new(){Height=5,Background=Line,Foreground=Red,BorderThickness=new(0)};
     readonly CancellationTokenSource cancel=new();
     bool busy;
     internal bool Started{get;private set;}
     internal UpgradeWindow(string next,Release? release=null):base(512,378){
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        Title="Z1 Survival Launcher   /   Update";
-        var heading=Hero("Installed   "+UpdateInstall.Label+"       /       Available   "+next,108,"Update available","Z 1    /    S U R V I V A L");
+        Title="H1Z1 Launcher   /   Update";
+        var heading=Hero("Installed   "+UpdateInstall.Label+"       /       Available   "+next,108,"Update available");
         later=ButtonOf("Later",()=>{if(busy)cancel.Cancel();else Close();});
         update=ButtonOf("Update and restart",()=>{if(release!=null)_=Download(release);},true);
         var intro=Text("Update the launcher and private server together. Your game files, worlds, friends and settings stay in place.",15,TextColor);
@@ -58,10 +58,10 @@ internal sealed class FinishUpdate:Shell {
     readonly Button finish;
     bool applying=true;
     internal FinishUpdate(string root,int parent):base(510,292){
-        Title="Z1 Survival Launcher   /   Updating";
+        Title="H1Z1 Launcher   /   Updating";
         finish=ButtonOf("Close",Close);finish.IsEnabled=false;
         status.MinHeight=80;
-        SetBody(Stack(Hero("Version "+UpdateInstall.Label,99,"Updating","Z 1    /    S U R V I V A L"),
+        SetBody(Stack(Hero("Version "+UpdateInstall.Label,99,"Updating"),
             Gap(Stack(status,Gap(finish,8)),12,8,23,23)));
         Closing+=(_,e)=>e.Cancel=applying;
         Loaded+=async (_,_)=>{

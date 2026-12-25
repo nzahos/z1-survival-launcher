@@ -8,10 +8,10 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-[assembly: AssemblyTitle("Z1 Survival Setup")]
-[assembly: AssemblyProduct("Z1 Survival Setup")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyTitle("H1Z1 Launcher Setup")]
+[assembly: AssemblyProduct("H1Z1 Launcher Setup")]
+[assembly: AssemblyVersion("1.5.4.0")]
+[assembly: AssemblyFileVersion("1.5.4.0")]
 
 namespace Z1Delivery {
     internal static class Bootstrap {
@@ -41,7 +41,7 @@ namespace Z1Delivery {
                 return 0;
             }catch(Exception e){
                 if(diagnostic)Console.Error.WriteLine(e);
-                else MessageBox.Show(e.Message,"Z1 Survival Setup",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                else MessageBox.Show(e.Message,"H1Z1 Launcher Setup",MessageBoxButtons.OK,MessageBoxIcon.Error);
                 return 1;
             }
         }
@@ -79,8 +79,8 @@ namespace Z1Delivery {
         }
     }
     internal sealed class DownloadWindow:Form {
-        readonly Color gold=Color.FromArgb(247,186,105),ink=Color.FromArgb(19,28,33);
-        readonly Color main=Color.FromArgb(239,242,236),muted=Color.FromArgb(176,193,193);
+        readonly Color red=Color.FromArgb(190,20,27),ink=Color.FromArgb(16,16,18);
+        readonly Color main=Color.FromArgb(244,241,236),muted=Color.FromArgb(192,188,187),notice=Color.FromArgb(255,139,128);
         readonly Button action=new Button();
         readonly Label status=new Label();
         readonly Panel track=new Panel(),fill=new Panel();
@@ -91,19 +91,28 @@ namespace Z1Delivery {
         }
         public DownloadWindow(){
             SuspendLayout();AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            Text="Z1 Survival Setup";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            Text="H1Z1 Launcher Setup";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedSingle;
             ClientSize=new Size(542,363);MaximizeBox=false;BackColor=ink;ForeColor=main;
             DoubleBuffered=true;
-            Add(new Label(),"Z1    /    SURVIVAL                                        WINDOWS   x64",13,true,gold,28,23,488,22);
-            Add(new Label(),"Install the latest launcher",30,true,main,25,52,495,46);
-            Add(new Label(),"Play solo or host a private server. Setup checks the download before opening and installs the server tools for you.",15,false,main,28,110,482,53);
-            Add(new Label(),"You’ll need Steam and a copy of Just Survive on your account. Game files come from your own library.",14,false,muted,28,170,482,48);
-            track.SetBounds(30,231,482,5);track.BackColor=Color.FromArgb(56,72,78);
-            fill.BackColor=gold;fill.SetBounds(0,0,0,5);track.Controls.Add(fill);Controls.Add(track);
-            Add(status,"Ready to check for a signed release on GitHub.",13,false,muted,28,248,488,45);
-            action.SetBounds(30,298,482,41);action.FlatStyle=FlatStyle.Flat;
-            action.FlatAppearance.BorderSize=0;action.BackColor=gold;action.ForeColor=ink;
+            var mark=new PictureBox{SizeMode=PictureBoxSizeMode.Zoom,TabStop=false};
+            using(var stream=typeof(Bootstrap).Assembly.GetManifestResourceStream("Mark.jpg"))
+            using(var photo=Image.FromStream(stream))mark.Image=new Bitmap(photo);
+            mark.SetBounds(27,22,76,76);Controls.Add(mark);
+            mark.Disposed+=delegate{mark.Image.Dispose();};
+            Add(new Label(),"J U S T   S U R V I V E     /     WINDOWS   x64",12,true,notice,120,28,386,21);
+            var title=new Label();
+            Add(title,"H1Z1 LAUNCHER",34,true,main,117,48,390,49);
+            title.Font=new Font("Impact",35,FontStyle.Regular,GraphicsUnit.Pixel);
+            Add(new Label(),"Play solo or host your own server. Setup downloads the latest launcher and checks the files before opening them.",15,false,main,28,117,482,48);
+            Add(new Label(),"Sign in to Steam with an account that owns Just Survive. The game files come from your Steam library.",14,false,muted,28,173,482,46);
+            track.SetBounds(30,231,482,5);track.BackColor=Color.FromArgb(57,56,59);
+            fill.BackColor=red;fill.SetBounds(0,0,0,5);track.Controls.Add(fill);Controls.Add(track);
+            Add(status,"Ready to check for the latest release on GitHub.",13,false,muted,28,248,488,45);
+            action.SetBounds(30,296,482,43);action.FlatStyle=FlatStyle.Flat;
+            action.FlatAppearance.BorderSize=1;action.FlatAppearance.BorderColor=Color.FromArgb(224,44,46);
+            action.FlatAppearance.MouseOverBackColor=Color.FromArgb(205,24,30);
+            action.BackColor=red;action.ForeColor=main;
             action.Font=Face(15,true);action.Text="Download and continue";action.Cursor=Cursors.Hand;
             action.Click+=Go;Controls.Add(action);AcceptButton=action;
             FormClosing+=delegate(object sender,FormClosingEventArgs e){
@@ -145,7 +154,7 @@ namespace Z1Delivery {
                 }
                 closing=true;
             }catch(Exception ex){
-                status.ForeColor=gold;fill.Width=0;
+                status.ForeColor=notice;fill.Width=0;
                 status.Text=current.IsCancellationRequested?"Download stopped. Select Retry to start again.":
                     ex.Message+" Check your internet connection and retry.";
             }finally{
@@ -154,7 +163,7 @@ namespace Z1Delivery {
             }
         }
         internal void Preview(string file){
-            ShowProgress("1.5.0",35800000,60000000);
+            ShowProgress(typeof(Bootstrap).Assembly.GetName().Version.ToString(3),35800000,60000000);
             action.Text="Cancel";
             // Render child controls explicitly without ever showing a Form.
             using(var b=new Bitmap(ClientSize.Width,ClientSize.Height)){
@@ -166,7 +175,7 @@ namespace Z1Delivery {
                             g.DrawImageUnscaled(child,control.Left,control.Top);
                         }
                     }
-                    using(var brush=new SolidBrush(gold))g.FillRectangle(brush,track.Left,track.Top,fill.Width,track.Height);
+                    using(var brush=new SolidBrush(red))g.FillRectangle(brush,track.Left,track.Top,fill.Width,track.Height);
                 }
                 b.Save(file,System.Drawing.Imaging.ImageFormat.Png);
             }

@@ -67,7 +67,7 @@ internal static class UpdateInstall {
             throw new IOException("The selected folder does not contain an installed server.");
         string file=Safe(root,Program);
         var app=FileVersionInfo.GetVersionInfo(file);
-        if(app.ProductName!="Z1 Survival Launcher"||!Version.TryParse(app.FileVersion,out var old)||old>=target)
+        if(app.ProductName is not ("Z1 Survival Launcher" or "H1Z1 Launcher")||!Version.TryParse(app.FileVersion,out var old)||old>=target)
             throw new IOException("This update does not apply to the installed launcher.");
         foreach(var (path,digest) in new[]{
             ("Client/depot.tsv","C0DDECC9670325FFE4F677B09081C90E1F8A2EB0357172467E00330FCC1820C4"),

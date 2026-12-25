@@ -81,7 +81,7 @@ internal static class Entry {
         }catch(Exception ex){
             try{
                 if(service){using var err=Console.OpenStandardError();err.Write(Encoding.UTF8.GetBytes(ex.ToString()));}
-                else MessageBox.Show(ex.Message,"H1Z1",MessageBoxButton.OK,MessageBoxImage.Error);
+                else MessageBox.Show(ex.Message,Brand.Name,MessageBoxButton.OK,MessageBoxImage.Error);
             }catch{}
             return 1;
         }
@@ -148,12 +148,14 @@ internal static class Entry {
             (_,_)=>Task.CompletedTask).Preview(Path.Combine(files,"password.png"));
         new PlayMenu(()=>{},()=>{}).Preview(Path.Combine(files,"play-menu.png"));
         new MenuNavigation(_=>{}).Preview(Path.Combine(files,"server-button.png"));
-        new FriendsWindow("192.168.1.25",false,true).Preview(Path.Combine(files,"friends.png"));
+        var players=new FriendsWindow("192.168.1.25",true,true);
+        players.Preview(Path.Combine(files,"friends.png"));
+        players.PreviewBanned(Path.Combine(files,"players-banned.png"));
         new NetworkWindow("192.168.1.25",null).Preview(Path.Combine(files,"network-lan.png"));
         new NetworkWindow("192.168.1.25","203.0.113.27").Preview(Path.Combine(files,"network.png"));
         new RestoreWindow("Solo world",["2020-01-01T10-30-00-000Z-12345678-shutdown"]).Preview(Path.Combine(files,"restore.png"));
         new UpgradeWindow("1.6.0").Preview(Path.Combine(files,"updates.png"));
-        new InstallWindow().Preview(Path.Combine(files,"setup.png"));
+        new InstallWindow().PreviewSetup(Path.Combine(files,"setup.png"));
         new MultiplayerMenu().Preview(Path.Combine(files,"empty-servers.png"));
         var directory=new MultiplayerMenu();directory.Example();directory.Preview(Path.Combine(files,"servers.png"));
         new ServerDetails().Preview(Path.Combine(files,"edit.png"));

@@ -103,7 +103,7 @@ internal sealed class GraphicsWindow:Shell {
     readonly TextBlock diagnostic=Text("",12.5,Muted);
     readonly Button restore;
     public GraphicsWindow():base(666,646) {
-        Title="Z1 Survival  /  Graphics";
+        Title="H1Z1 Launcher   /   Graphics";
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         restore=ButtonOf("Restore graphics",Restore,true);
         status.MaxHeight=66;status.MinHeight=56;status.TextTrimming=TextTrimming.CharacterEllipsis;

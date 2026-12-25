@@ -4,22 +4,16 @@ namespace Survival;
 internal static class Native {
     [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint id);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd,uint msg,IntPtr first,string value,uint flags,uint ms,out IntPtr result);
     [DllImport("user32.dll",SetLastError=true)] internal static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
     [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr window,int id);
     internal static bool BelongsTo(IntPtr hwnd,int process) => hwnd!=IntPtr.Zero&&GetWindowThreadProcessId(hwnd,out uint id)!=0&&id==process;
-    internal static void Caption(Process game){
-        var hwnd=game.MainWindowHandle;
-        if(!BelongsTo(hwnd,game.Id))return;
-        string old=game.MainWindowTitle;
-        if(old.StartsWith("H1Z1 v0.195.4.147586",StringComparison.OrdinalIgnoreCase))
-            _=SendMessageTimeoutW(hwnd,0x000C,IntPtr.Zero,"H1Z1",2,150,out _);
-    }
 }
 internal sealed class GameSession {
     const int Hotkey=0x5A18;
     readonly string mode;
     readonly ITools link;
+    readonly GameBadge badge=new();
+    bool iconVerified;
     readonly string logfile;
     SettingsCopy? before;
     Process? game;
@@ -121,7 +115,7 @@ internal sealed class GameSession {
         done=true;timer?.Stop();Key(false);Drop();source?.Dispose();
         RestoreDisplay();
         try{Log(GraphicsStore.Diff(before,GraphicsStore.Live.Capture("After exit")));}catch(Exception e){Log("Graphics history: "+e.Message);}
-        int code=game!.ExitCode;Log("Client closed with exit code "+code+".");game.Dispose();exit.TrySetResult(code);
+        int code=game!.ExitCode;badge.Dispose();Log("Client closed with exit code "+code+".");game.Dispose();exit.TrySetResult(code);
     }
     void Tick(){
         if(done||game==null)return;
@@ -129,7 +123,13 @@ internal sealed class GameSession {
             if(game.HasExited){Finish();return;}
             if(Files.Now>=nextCheck) {
                 game.Refresh();
-                Native.Caption(game);
+                try{
+                    if(badge.Apply(game.MainWindowHandle,game.Id)&&!iconVerified){
+                        Log("Game window icons verified.");iconVerified=true;
+                    }
+                }catch(Exception e) when(e is IOException or InvalidDataException or ArgumentException){
+                    if(!iconVerified){Log("Game icon unavailable: "+e.Message);iconVerified=true;}
+                }
                 nextCheck=Files.Now+700;
                 if(!captionVerified&&game.MainWindowTitle=="H1Z1"){Log("Window title verified.");captionVerified=true;}
             }

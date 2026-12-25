@@ -123,7 +123,7 @@ internal static class ServerSetup {
 }
 internal static class Guide {
     internal const string Text="""
-H1Z1  /  Z1 SURVIVAL LAUNCHER                         Windows x64  •  December 2016
+H1Z1 LAUNCHER                                         Windows x64  •  December 2016
 
 GET STARTED
 Run Z1-Setup.exe. If you chose the larger ZIP, extract it and run Install
@@ -144,7 +144,7 @@ it reports and a new destination outside Steam. Click Install H1Z1.
 Do not install the current store version. Cancel any such offer.
 
 PLAY
-Open Z1 Survival Launcher and click Launch Game. Pick your world in the
+Open H1Z1 Launcher and click Launch Game. Pick your world in the
 H1Z1 main menu. You do not need to host a server to play on your own.
 
 • Single Player starts your persistent world on this PC. No friend or host
@@ -177,8 +177,8 @@ Reserve this PC's local IP on your router. Select Internet via router, enter
 your router's public IPv4 and click Use this setup. Find my IP is an optional
 ipify lookup. A lookup cannot tell whether forwarding works. If the router's
 WAN IPv4 is private or shared, ask your ISP for a public IPv4.
-Anyone who reaches an open server can join and use /admin. For friends
-only, click Set password before starting. To change it, stop the host.
+Open servers accept connections from anyone who can reach them. For friends
+only, use Set password before starting. Stop the host to change the password.
 Click Start Hosting. When Online, use Copy public IP and share it privately.
 Disable the rule when you finish.
 
@@ -196,7 +196,7 @@ A padlock means a password is required. Enter it on the Multiplayer page
 and choose Unlock. Never use your Steam password. For later visits select
 the server and choose Enter Password or Select Server.
 Choose your survivor or create one, then select Join Game in H1Z1.
-To recover a survivor, ask the host to stop the server and use Players >
+To recover a survivor, ask the host to stop hosting and use Manage players >
 Copy recovery code. Under Multiplayer > Edit or Add Server, choose Paste
 beside the IP and save. Keep that code private.
 
@@ -208,10 +208,19 @@ They keep worlds, settings and the licensed game files. Source checkouts use
 the build tools instead. Backups of changed files live under State\Updates.
 
 TEST TOOLS AND SAVES
-This is a trusted test build. Every survivor starts with normal permissions
-and no free cosmetic crates. Anyone in the world can type /admin to turn on
-admin privileges. Only active admins can open F8. Type /admin again to turn off.
-Spawned objects can persist. Back up before experimenting.
+Every survivor starts in normal survival mode without free cosmetic crates.
+Solo players, hosts and promoted guests can type /admin to turn on F8.
+Type /admin again to turn it off. Back up before experimenting.
+
+HOST SERVER > MANAGE PLAYERS
+Find a current or past player by name, survivor or player number.
+Promote grants /admin. Revoke admin also closes their active F8 menu.
+Allow everyone to use /admin is off by default. Individual revocations still
+apply when it is on. Use default clears an individual admin override.
+Kick ends the current visit. Ban disconnects and blocks this login until
+you unban it. Their survivor stays saved. A fresh installation can use a
+new login. Set a password for trusted friends. Removing a server from your
+list keeps your protected player login on this PC for the same host.
 
 F8 > Server settings opens quick controls and 12 sections. Ctrl+F searches
 all settings. Review changes, then Apply to world. Every admin can change
@@ -236,7 +245,8 @@ In December the server adds snow. Try F8 > World > Clear skies at current time,
 then Clear afternoon test. Restore live lighting when done. Only your view changes.
 
 See Open source in the ZIP for the server authors, changes and licenses.
-Z1-Setup keeps this ZIP in %LOCALAPPDATA%\Z1 Survival Launcher\Releases.
+Setup keeps this ZIP in %LOCALAPPDATA%\H1Z1 Launcher\Releases.
+Earlier versions used %LOCALAPPDATA%\Z1 Survival Launcher\Releases.
 Release source and notices are at https://github.com/nzahos/z1-survival-launcher
 The installed server retains its source and license under Server\Runtime.
 This independent launcher is not affiliated with Daybreak or Valve.

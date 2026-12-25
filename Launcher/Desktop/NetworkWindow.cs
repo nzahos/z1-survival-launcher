@@ -29,7 +29,7 @@ internal sealed class NetworkWindow:Shell {
     internal NetworkWindow(string local,string? current,bool hosting=false,string[]? adapters=null):base(638,716) {
         Local=local;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
-        Title="Network setup    /    Z1 Survival Launcher";
+        Title="H1Z1 Launcher   /   Network setup";
         locked=hosting;
         lan=ButtonOf("LAN or private network",()=>Mode(false));
         internet=ButtonOf("Internet via router",()=>Mode(true));
@@ -69,7 +69,7 @@ internal sealed class NetworkWindow:Shell {
                 Gap(Text("2.  Your friend chooses Add Server in the H1Z1 main menu and saves this IP under any name.",14,TextColor),10),
                 Gap(Text("3.  If needed, they enter the server password. Then they pick that server and a survivor in H1Z1.",14,TextColor),10)),16),10,10),
             Text("Allow TCP 31117 on your private network if needed. For friends on other networks, choose Internet via router to see the port forwarding rule.",13.5,Muted));
-        var caution=Text("Open by default. Set a password to limit access. All players can use /admin.",13,Gold,true);
+        var caution=Text("Set a password to limit who can join. Manage admin access under Host Server.",13,Notice,true);
         summary.MinHeight=41;
         status.MinHeight=41;
         var footer=locked?(FrameworkElement)apply:Across(ButtonOf("Cancel",Close),apply);

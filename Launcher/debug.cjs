@@ -68,9 +68,10 @@ function placeEntity(z,c,id) {
   if([1891,3778].includes(id))return cm.placeSimpleConstruction(z,model,point,rot,scale(),'',id);
   throw Error('Unknown entity.');
 }
+const authorized=(z,c)=>!!c.isAdmin&&c.permissionLevel>=2&&(!z.canAdmin||z.canAdmin(c));
 async function act(z,c,actions,request) {
   if(!c||!c.character.isAlive||c.isLoading||!c.character.isReady)throw Error('Enter the world with a living character first.');
-  if(!c.isAdmin||c.permissionLevel<2)throw Error('Type /admin in chat to enable these tools.');
+  if(!authorized(z,c))throw Error('Admin mode required. Ask your host for access to /admin.');
   if(request.id==='meet'||request.id==='visit') {
     const other=Object.values(z._clients).find(v=>v.character.characterId===request.player);
     if(request.id==='meet')await meeting(z,other,c);else await meeting(z,c,other);
@@ -138,7 +139,7 @@ function tools(z,p,server) {
   z.totalInWorld=()=>Object.values(z._clients).filter(z.isInWorld).length;
   function status() {
     const players=Object.values(z._clients).filter(c=>loaded.has(c)).map(c=>({
-      slot:seat(c),name:c.character.name||'Survivor',id:c.character.characterId,admin:!!c.isAdmin&&c.permissionLevel>=2,
+      slot:seat(c),name:c.character.name||'Survivor',id:c.character.characterId,admin:authorized(z,c),canAdmin:!z.canAdmin||z.canAdmin(c),
       inWorld:z.isInWorld(c),
       ready:!!c.character.isReady&&!!c.character.isAlive&&!c.isLoading,
       pos:Array.from(c.character.state.position).slice(0,3).map(v=>Math.round(v*10)/10)}));
@@ -156,7 +157,7 @@ function tools(z,p,server) {
       try {
         if(req.id==='settings.read'||req.id==='settings.apply'){
           const authorize=()=>Object.values(z._clients).includes(c)&&seat(c)===slot&&c.character.characterId===req.character&&
-            z.isInWorld(c)&&c.character.isAlive&&c.isAdmin&&c.permissionLevel>=2;
+            z.isInWorld(c)&&c.character.isAlive&&authorized(z,c);
           if(!authorize())throw Error('Only a living admin in this world can edit settings.');
           if(!z.worldSettings)throw Error('This host needs a settings update.');
           return {key,ok:true,...await z.worldSettings.request(req,authorize)};

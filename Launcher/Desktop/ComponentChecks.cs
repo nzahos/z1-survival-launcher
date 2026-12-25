@@ -16,7 +16,7 @@ internal static class ComponentChecks {
         var assembly=Assembly.GetExecutingAssembly();
         string[] keys=assembly.GetManifestResourceNames();
         string[] modules=["browser","catalog","checks","control","debug","effects","field","groups","host",
-            "inventory","lighting","loot","peer","players","private","rules","server","settings","solo","survival","ground","senses","terrain","discovery","crafting","medicine","harvest","stations","pickup","combat","hazards","upkeep","ignition","vitals","delivery","network","motion","persistence","definitions","friends","tuning","world"];
+            "inventory","lighting","loot","peer","players","private","rules","server","settings","solo","survival","ground","senses","terrain","discovery","crafting","medicine","harvest","stations","pickup","combat","hazards","upkeep","ignition","vitals","delivery","network","motion","persistence","definitions","friends","moderation","tuning","world"];
         string[] extras=["files/HOW TO HOST.txt","files/Launcher/height.wasm","files/Tests/meeting.cjs","files/Tests/slots.cjs","files/Tests/observe.cjs",
             "files/Tools/verify-client.cjs","files/Server/Config/survival.example.yaml"];
         var expected=modules.Select(name=>"files/Launcher/"+name+".cjs").Concat(extras).ToHashSet(StringComparer.Ordinal);
@@ -172,6 +172,12 @@ internal static class ComponentChecks {
         Require((paired with {Address="10.1.2.3"}).Access()==null,"Credential used without editing IP");
         book.Remove(paired);
         Require(book.List().Count==0,"Removing an Internet host");
+        var fresh=Book.New("Renamed host","10.0.0.21");
+        var savedAgain=book.Recall(fresh,testKey.Cert);
+        Require(savedAgain.Access()==(testKey with {Address=fresh.Address}),"Lost player identity after removing a server");
+        Require(book.Recall(fresh,new string('c',64))==fresh,"Reused player identity on a different host");
+        Require(!File.ReadAllText(Path.Combine(dir,"PlayerLogins",testKey.Cert+".json")).Contains(testKey.Secret),"Player history exposed access");
+        Refuses<InvalidDataException>(()=>book.Recall(fresh,"../wrong"));
         Refuses<FormatException>(()=>Book.New("Wrong port","10.0.0.1:1115"));
         Refuses<FormatException>(()=>Book.New(new string('x',41),"10.1.2.3"));
         Require((row with {Pin=new string('b',64)}).Access()==null,"Mismatched pin accepted");

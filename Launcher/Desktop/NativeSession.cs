@@ -191,7 +191,8 @@ internal sealed class NativeSession:ITools,IDisposable {
                 }
                 if(!worldLoaded&&connected!=0&&Roster is Roster value&&value.Players.Any(p=>p.Slot==Slot&&(p.InWorld||p.Ready))) {
                     worldLoaded=true;Log("World load confirmed.");
-                    update("Connected. Type /admin in chat to enable F8.",false);
+                    var player=value.Players.First(p=>p.Slot==Slot);
+                    update(connected<100||player.CanAdmin?"Connected. Type /admin in chat to enable F8.":"Connected to the server.",false);
                 }
                 foreach(var pair in links.ToArray()){
                     var problem=pair.Value.Error;
@@ -228,6 +229,7 @@ internal sealed class NativeSession:ITools,IDisposable {
             await read;
             if(child.ExitCode!=0)throw new IOException(final.Length>0?final:"Menu service stopped without confirming shutdown. Check View logs.");
         }
+        if(selected is Link {Removal:string reason}){update(reason,true);return;}
         if(connected!=0&&!worldLoaded)throw new IOException("H1Z1 closed during Join Game (exit "+result+"). "+final+" Cancel any Steam install offer. See View logs.");
         if(result!=0)throw new IOException("H1Z1 closed with exit code "+result+". Check View logs.");
         update(final.Length>0?final:"Game closed.",false);

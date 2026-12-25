@@ -1,6 +1,6 @@
 'use strict';
-// Personal development sessions on the 2016 file server. No permissions are
-// serialized. The zone emits 'login' before sending the character to the game.
+// Active admin mode always starts off. Hosted eligibility belongs to the
+// local server policy, separate from saved characters and inventory.
 const {read,write,runtime,stamp}=require('./world.cjs');
 const path=require('node:path'),assert=require('node:assert/strict');
 const {AsyncLocalStorage}=require('node:async_hooks');
@@ -11,8 +11,8 @@ function sameGuid(a,b) {
 const pretty=t=>String(t??'').replace(/h1emu/ig,'H1Z1');
 const banned=new Set(['listmodules','listinfo','listprocesses','listwindows','console','reboot','rebootcancel','savecurrentweather','disablesave','enablesave','reloadconfig','dev','ban','banid','unban','unbanid','globalmute','globalunmute','unclaimbases','deletebase','savebuildings','addbuilding','serverlock','deepcover','superman','vanish','decoy','spamied','spamzombies']);
 function makePlayer(zone,c,cleanup=false) {
-  zone.lightingPreview?.set(c,false);
   c.isAdmin=false;c.permissionLevel=0;c.isDebugMode=false;
+  zone.lightingPreview?.set(c,false);
   if(cleanup&&c.character?.isAlive) {
     if(c.character.godMode)zone.setGodMode(c,false);
     zone.sendData(c,'Command.RunSpeed',{runSpeed:0});
@@ -21,6 +21,8 @@ function makePlayer(zone,c,cleanup=false) {
 function adminCommand(zone,c) {
   if(!c.character?.isAlive||c.isLoading)return zone.sendChatText(c,'Finish spawning before changing admin mode.');
   if(c.isAdmin)makePlayer(zone,c,true);
+  else if(zone.canAdmin&&!zone.canAdmin(c))
+    return zone.sendChatText(c,'Admin access is restricted. Ask the host to promote you under Host Server > Players.');
   else {c.isAdmin=true;c.permissionLevel=2;}
   zone.sendAlert(c,c.isAdmin?(zone.adminMessage||'Admin on')+'    |    F8 opens the test menu':'Admin off    |    Normal survival');
   zone.sendChatText(c,c.isAdmin?'Admin enabled. Use F8 for tools or /admin to turn off.':'Admin disabled.');
@@ -28,6 +30,7 @@ function adminCommand(zone,c) {
 function installPlayers(zone,login,p) {
   require('./survival.cjs').install(zone,p);
   require('./lighting.cjs').installLighting(zone);
+  zone.canAdmin=c=>!p.coop||c.loginSessionId==='host'||!!zone.hostPolicy?.allowed(c.loginSessionId);
   // The login schema pads uint64s. The gateway can omit leading zeroes
   // when converting the very same identifier back to a hex string.
   if(!p.coop){
@@ -47,7 +50,7 @@ function installPlayers(zone,login,p) {
   handler.commands[hash]={name:'admin',permissionLevel:0,execute:adminCommand};
   const mayUse=handler.clientHasCommandPermission.bind(handler);
   handler.clientHasCommandPermission=(s,c,cmd)=>!banned.has(cmd.name.toLowerCase())&&
-    cmd.permissionLevel<=c.permissionLevel&&mayUse(s,c,cmd);
+    cmd.permissionLevel<=c.permissionLevel&&(!cmd.permissionLevel||zone.canAdmin(c))&&mayUse(s,c,cmd);
   zone.prependListener('login',c=>{
     makePlayer(zone,c);
     zone.accountInventoriesManager.clearCrates(c.loginSessionId);
@@ -155,6 +158,28 @@ function privateRoster(login,zone,p,bridge) {
   const {getCharacterModelData}=require(path.join(runtime,'out/servers/shared/functions.js'));
   const template=require(path.join(runtime,'data/2016/sampleData/character.json'));
   const tickets=new Map(), slots=new WeakMap();
+  zone.hostPolicy=bridge.moderation;
+  const revoke=c=>{
+    if(!c.isAdmin&&c.permissionLevel===0)return;
+    makePlayer(zone,c,true);
+    zone.sendChatText(c,'Your host has disabled admin mode for this login.');
+  };
+  bridge.moderation?.attach({
+    revoke(){
+      for(const c of Object.values(zone._clients))if(!zone.canAdmin(c))revoke(c);
+    },
+    remove(slot,reason){
+      if(!require('./friends.cjs').guest(slot))return;
+      tickets.delete(slot);
+      for(const c of Object.values(zone._clients)){
+        if(c.loginSessionId!==slot)continue;
+        // The normal server kick saves the character, dismounts vehicles
+        // and removes observers. It refuses active admins, so demote first.
+        try{revoke(c);zone.sendAlert(c,reason==='banned'?'The host banned this login.':'The host removed you from this session.');}
+        finally{zone.kickPlayer(c);}
+      }
+    }
+  });
   // One rate estimate per world, written by the host's gateway worker.
   // No additional messages or measurements are needed from the guest.
   const menuRate=new Int32Array(new SharedArrayBuffer(4));
@@ -184,7 +209,7 @@ function privateRoster(login,zone,p,bridge) {
   login.CharacterCreateRequest=async(c,msg)=>{
     const slot=owner(c), rows=players(), name=String(msg.payload?.characterName||'').trim();
     const fail=()=>login.sendData(c,'CharacterCreateReply',{status:0,characterId:'0x0'});
-    if(!slot||!name||name.length>32||/[\x00-\x1f<>]/.test(name)||msg.serverId!==1||
+    if(!slot||bridge.slot(c.soeClientId,1)!==slot||!name||name.length>32||/[\x00-\x1f<>]/.test(name)||msg.serverId!==1||
       rows.some(r=>r.privateSlot===slot||r.characterName.toLowerCase()===name.toLowerCase()))return fail();
     const data=getCharacterModelData(msg.payload),characterId=generateRandomGuid();
     if(!data.modelId)return fail();
@@ -203,6 +228,7 @@ function privateRoster(login,zone,p,bridge) {
       return false;
     }
     const data=await login.getCharactersLoginInfoSolo(c,id);
+    if(bridge.slot(c.soeClientId,1)!==slot)return false;
     const token=randomBytes(16).toString('hex');
     tickets.set(slot,{id,token,expires:Date.now()+90000});
     data.applicationData.serverTicket=token;

@@ -17,7 +17,7 @@ internal record MenuRow(string Group,string Id,string Name,string Info,string Ve
     public string Subtitle => Info;
 }
 internal record MenuData(string Server, MenuRow[] Rows);
-internal record Player(string Slot,string Name,string Id,bool Admin,bool Ready,float[] Pos,bool InWorld=false);
+internal record Player(string Slot,string Name,string Id,bool Admin,bool Ready,float[] Pos,bool InWorld=false,bool CanAdmin=false);
 internal record Roster(string Server,long At,Player[] Players,int Total=0,int Capacity=1);
 internal record SettingRow(int Index,string Key,string Group,string Name,string Help,string Kind,string Unit,string When,
     decimal Step,decimal? Min,decimal? Max,string[]? Choices,string[]? Labels,string Value,string Standard,string? Previous,bool Popular);
@@ -93,7 +93,10 @@ internal record ServerLock(int Version,string Salt,string Hash) {
     internal bool Valid=>Version==1&&Salt!=null&&Hash!=null&&Regex.IsMatch(Salt,@"\A[a-f0-9]{32}\z")&&Regex.IsMatch(Hash,@"\A[a-f0-9]{64}\z");
 }
 internal record HostIdentity(string Cert,string Key,string[] Secrets,string? AccessKey=null,ServerLock? Password=null,int JoinVersion=0);
-internal record JoinBoard(string Server,string[] Active,int Capacity=8,int Requested=8,bool Password=false);
+internal record GuestConnection(string Slot,string Session);
+internal record KickReceipt(string Id,bool Ok);
+internal record JoinBoard(string Server,string[] Active,int Capacity=8,int Requested=8,bool Password=false,
+    GuestConnection[]? Connections=null,string? Revision=null,bool AllowEveryone=false,bool PolicyError=false,KickReceipt? Kick=null);
 internal record Invite(string Address,string Slot,string Cert,string Secret) {
     public static bool Private(string address){
         if(!IPAddress.TryParse(address,out var ip)||ip.ToString()!=address||ip.AddressFamily!=AddressFamily.InterNetwork)return false;
@@ -201,6 +204,7 @@ internal sealed class Link:ITools,IDisposable {
     volatile Reply? answer;
     volatile bool closed;
     internal string? Error {get;private set;}
+    internal string? Removal {get;private set;}
     internal int WaitSeconds {get;private set;}
     public string Slot {get;private set;}="";
     public Roster? Roster => !closed&&Files.Now-roster?.At<2800?roster:null;
@@ -229,6 +233,7 @@ internal sealed class Link:ITools,IDisposable {
             WaitSeconds=Math.Clamp(doc.RootElement.GetProperty("waitSeconds").GetInt32(),1,61);
             throw new IOException($"The next guest can join in {WaitSeconds}s.");
         }
+        if(ch==0&&doc.RootElement.GetProperty("op").GetString()=="banned")throw new IOException("The host has banned this login.");
         if(ch==0&&doc.RootElement.GetProperty("op").GetString()=="password")
             throw new IOException("Enter this server’s password in Multiplayer.");
         if(ch!=0||doc.RootElement.GetProperty("op").GetString()!="ready")
@@ -290,6 +295,8 @@ internal sealed class Link:ITools,IDisposable {
             using var msg=JsonDocument.Parse(bytes);
             var root=msg.RootElement;
             switch(root.GetProperty("op").GetString()) {
+                case "kicked":Removal="The host removed you from this session. You can rejoin.";throw new IOException(Removal);
+                case "banned":Removal="The host has banned this login.";throw new IOException(Removal);
                 case "status":
                     var status=root.GetProperty("status").Deserialize<Roster>(Files.Options)!;
                     roster=status with {At=Files.Now};

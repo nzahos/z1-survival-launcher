@@ -25,8 +25,8 @@ internal sealed class AdminSettings:GamePage {
     bool review,busy,resetting,discardConfirm;
     public bool ReturnToGame{get;private set;}
     static readonly CultureInfo English=CultureInfo.InvariantCulture;
-    static readonly Brush Active=Paint("#183C35"),ActiveLine=Paint("#408E75");
-    static Brush Inactive=>Paint("#334346");
+    static readonly Brush Active=Paint("#442025"),ActiveLine=Paint("#E64548");
+    static Brush Inactive=>Paint("#343337");
     static string Num(decimal value)=>value.ToString("0.######",English);
     static bool Numeric(string raw,out decimal value)=>decimal.TryParse(raw.Trim().Replace(',','.'),
         NumberStyles.AllowDecimalPoint,English,out value);
@@ -193,7 +193,7 @@ internal sealed class AdminSettings:GamePage {
             void PaintState(){
                 bool on=Current(row)=="true";
                 b.Content=on?"●   On":"○   Off";b.Background=on?Active:Ink;
-                b.Foreground=on?Green:Muted;b.BorderBrush=on?ActiveLine:Inactive;
+                b.Foreground=on?TextColor:Muted;b.BorderBrush=on?ActiveLine:Inactive;
             }
             sync[row.Index]=()=>{PaintState();changed();};PaintState();
             return b;
@@ -247,9 +247,9 @@ internal sealed class AdminSettings:GamePage {
         void StyleRow(){
             bool changed=draft.ContainsKey(row.Index);
             var error=ErrorFor(row);
-            box.BorderBrush=error!=null?Error:changed?Gold:Line;
-            name.Foreground=changed?Gold:TextColor;
-            tag.Foreground=error!=null?Error:changed?Gold:Muted;
+            box.BorderBrush=error!=null?Error:changed?Notice:Line;
+            name.Foreground=changed?Notice:TextColor;
+            tag.Foreground=error!=null?Error:changed?Notice:Muted;
             tag.Text=error??((row.When=="Live"?"LIVE":row.When.ToUpperInvariant())+
                 "    ·    "+(changed?"Saved  "+Format(row,row.Value):"Default  "+Format(row,row.Standard)));
             reset.IsEnabled=Current(row)!=row.Standard;
