@@ -3,13 +3,13 @@
 [CmdletBinding()]
 param(
  [Parameter(Mandatory)][string]$Executable,
- [Parameter(Mandatory)][ValidateSet('component-test','render-test','test-install','test-server','package-test','verify','guide','verify-latest','update-test','rehearse-update')][string]$Check,
+ [Parameter(Mandatory)][ValidateSet('component-test','render-test','test-install','test-server','test-catalog','package-test','verify','guide','verify-latest','update-test','rehearse-update')][string]$Check,
  [int]$TimeoutSeconds=1200,
  [switch]$ReturnExitedId
 )
 $ErrorActionPreference='Stop'
 $entry=Get-Item -LiteralPath $Executable
-if($entry.VersionInfo.ProductName -ne 'H1Z1 Launcher' -or $entry.VersionInfo.FileVersion -ne '1.5.4.0'){throw 'Unexpected launcher build'}
+if($entry.VersionInfo.ProductName -ne 'H1Z1 Launcher' -or $entry.VersionInfo.FileVersion -ne '1.5.5.0'){throw 'Unexpected launcher build'}
 $spec=[Diagnostics.ProcessStartInfo]::new()
 $spec.FileName=$entry.FullName
 $spec.WorkingDirectory=$entry.DirectoryName

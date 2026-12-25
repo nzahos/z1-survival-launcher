@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 [assembly: AssemblyTitle("H1Z1 Launcher Setup")]
 [assembly: AssemblyProduct("H1Z1 Launcher Setup")]
-[assembly: AssemblyVersion("1.5.4.0")]
-[assembly: AssemblyFileVersion("1.5.4.0")]
+[assembly: AssemblyVersion("1.5.5.0")]
+[assembly: AssemblyFileVersion("1.5.5.0")]
 
 namespace Z1Delivery {
     internal static class Bootstrap {
@@ -104,17 +104,18 @@ namespace Z1Delivery {
             var title=new Label();
             Add(title,"H1Z1 LAUNCHER",34,true,main,117,48,390,49);
             title.Font=new Font("Impact",35,FontStyle.Regular,GraphicsUnit.Pixel);
-            Add(new Label(),"Play solo or host your own server. Setup downloads the latest launcher and checks the files before opening them.",15,false,main,28,117,482,48);
-            Add(new Label(),"Sign in to Steam with an account that owns Just Survive. The game files come from your Steam library.",14,false,muted,28,173,482,46);
+            Add(new Label(),"Preparing the latest H1Z1 installer. Setup checks the download before it opens.",15,false,main,28,117,482,48);
+            Add(new Label(),"If you need game files, have Steam Mobile ready to approve the download with the account that owns Just Survive.",14,false,muted,28,173,482,46);
             track.SetBounds(30,231,482,5);track.BackColor=Color.FromArgb(57,56,59);
             fill.BackColor=red;fill.SetBounds(0,0,0,5);track.Controls.Add(fill);Controls.Add(track);
-            Add(status,"Ready to check for the latest release on GitHub.",13,false,muted,28,248,488,45);
+            Add(status,"Getting ready…",13,false,muted,28,248,488,45);
             action.SetBounds(30,296,482,43);action.FlatStyle=FlatStyle.Flat;
             action.FlatAppearance.BorderSize=1;action.FlatAppearance.BorderColor=Color.FromArgb(224,44,46);
             action.FlatAppearance.MouseOverBackColor=Color.FromArgb(205,24,30);
             action.BackColor=red;action.ForeColor=main;
-            action.Font=Face(15,true);action.Text="Download and continue";action.Cursor=Cursors.Hand;
-            action.Click+=Go;Controls.Add(action);AcceptButton=action;
+            action.Font=Face(15,true);action.Text="Cancel";action.Cursor=Cursors.Hand;
+            action.Click+=Go;Controls.Add(action);
+            Shown+=delegate{if(stop==null&&!closing)Go(this,EventArgs.Empty);};
             FormClosing+=delegate(object sender,FormClosingEventArgs e){
                 if(stop!=null){e.Cancel=true;closing=true;stop.Cancel();}
             };
@@ -136,7 +137,7 @@ namespace Z1Delivery {
             status.Text="Checking the latest GitHub release…";
             try{
                 var release=await Release.Latest(current.Token);
-                if(release.Number<new Version(1,5,0,0))throw new InvalidDataException("This release is out of date.");
+                if(release.Number<new Version(1,5,5,0))throw new InvalidDataException("This release is out of date.");
                 current.CancelAfter(TimeSpan.FromMinutes(15));
                 ShowProgress(release.Label,0,release.ArchiveSize);
                 string file=await Task.Run(()=>release.Fetch(Release.Cache,delegate(long n,long total){

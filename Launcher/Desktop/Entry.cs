@@ -26,14 +26,20 @@ internal static class Entry {
             if(mode=="--component-test"&&Files.IsHost){ComponentChecks.Run();return 0;}
             if(mode=="--guide"){using var stream=Console.OpenStandardOutput();stream.Write(Encoding.UTF8.GetBytes(Guide.Text));return 0;}
             if(mode=="--package-test"){ComponentChecks.Package();return 0;}
+            if(mode=="--test-catalog"&&Files.IsHost){SetupChecks.CheckLocalCatalog();return 0;}
             if(mode=="--test-server"&&Files.IsHost){
                 var target=Path.Combine(Files.Root,"State","AppTests","server-"+Guid.NewGuid().ToString("N"));
-                ServerSetup.Prepare(target,new Progress<(double,string)>(),CancellationToken.None).GetAwaiter().GetResult();
+                SetupFlow.Install(new InstallChoice(target,ServerOnly:true),new Progress<(double,string)>(),
+                    new Progress<byte[]?>(),CancellationToken.None,null,null).GetAwaiter().GetResult();
+                if(!SetupFlow.HostOnly(target))throw new IOException("Missing standalone server.");
                 return 0;
             }
             if(mode=="--test-install"&&Files.IsHost){
                 string destination=Path.Combine(Files.Root,"State","AppTests","install-"+Guid.NewGuid().ToString("N"));
-                Depot.Install(Path.Combine(Files.Root,"Client","Original"),destination,new Progress<(double,string)>(),CancellationToken.None);
+                // Full local installation through the normal coordinator. This check
+                // cannot authenticate, show a prompt or install system components.
+                SetupFlow.Install(new InstallChoice(destination,Path.Combine(Files.Root,"Client","Original")),
+                    new Progress<(double,string)>(),new Progress<byte[]?>(),CancellationToken.None,null,null).GetAwaiter().GetResult();
                 return 0;
             }
             if(mode=="--shortcut"&&Files.IsHost) {

@@ -7,7 +7,7 @@
     <Product>H1Z1 Launcher</Product>
     <Title>H1Z1 Launcher</Title>
     <ApplicationIcon>..\..\State\Build\launcher.ico</ApplicationIcon>
-    <Version>1.5.4</Version>
+    <Version>1.5.5</Version>
     <ApplicationManifest>ClientUI.manifest</ApplicationManifest>
     <!-- The release is built from an exported tree. Include no private
          checkout metadata or machine-specific source paths in the app. -->
@@ -31,6 +31,8 @@
     <StartupObject>Survival.Entry</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="SteamKit2" Version="[3.5.0]" />
+    <PackageReference Include="QRCoder" Version="[1.7.0]" />
     <Compile Include="..\Delivery\Feed.cs;..\Delivery\ReleaseKey.cs" Link="Delivery\%(Filename)%(Extension)"/>
     <Resource Include="..\..\State\Build\launcher.ico" Link="launcher.ico"/>
     <Resource Include="..\..\State\Build\game.ico" Link="game.ico"/>

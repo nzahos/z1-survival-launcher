@@ -33,7 +33,8 @@ internal static class ComponentChecks {
         var instructions=guide.ReadToEnd();
         Require(instructions.Contains("TCP 31117")&&instructions.Contains("Copy public IP")&&instructions.Contains("Multiplayer → Add Server")&&instructions.Contains("Single Player")&&
             instructions.Contains("Leave UDP 1115, 1117 and 1125 closed")&&instructions.Contains("/admin"),"Hosting instructions incomplete");
-        Require(Guide.Text.Contains(Depot.Command)&&Guide.Text.Contains("Multiplayer > Add Server")&&Guide.Text.Contains("Single Player")&&Guide.Text.Contains("F8"),"Guide missing.");
+        Require(Guide.Text.Contains(Depot.ManifestId.ToString())&&Guide.Text.Contains("Steam Mobile")&&!Guide.Text.Contains("download_depot")&&
+            Guide.Text.Contains("Multiplayer > Add Server")&&Guide.Text.Contains("Single Player")&&Guide.Text.Contains("F8"),"Guide missing.");
     }
     sealed class TestTools:ITools {
         public string Slot=>"guest1";
@@ -79,6 +80,7 @@ internal static class ComponentChecks {
         Package();
         var dir=Path.Combine(Files.Root,"State","AppTests","components-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
+        SetupChecks.Run(dir).GetAwaiter().GetResult();
         var setup=Path.Combine(dir,"resources");
         ServerSetup.LoadApp(setup);
         foreach(var src in Directory.GetFiles(Path.Combine(Files.Root,"Launcher"),"*.cjs"))

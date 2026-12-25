@@ -71,6 +71,15 @@ internal static class ServerSetup {
         }
         if(count!=624)throw new InvalidDataException("Incomplete server source list.");
     }
+    internal static async Task InstallOnly(string folder,IProgress<(double,string)> progress,CancellationToken stop){
+        if(Path.Exists(folder))throw new IOException("Choose a new server folder.");
+        var temp=Directory.CreateDirectory(folder+".install-"+Guid.NewGuid().ToString("N")).FullName;
+        await Prepare(temp,progress,stop);
+        stop.ThrowIfCancellationRequested();
+        File.Copy(Files.Exe,Path.Combine(temp,"H1Z1 Launcher.exe"));
+        File.WriteAllText(Path.Combine(temp,"Client","server-only.txt"),"H1Z1 standalone host. Choose Launch Game to add your own game files.\r\n");
+        Directory.Move(temp,folder);
+    }
     internal static async Task Prepare(string root,IProgress<(double,string)> progress,CancellationToken token,string? cached=null){
         var downloads=Path.Combine(root,"Downloads");var deps=Path.Combine(root,"Dependencies");var runtime=Path.Combine(root,"Server","Runtime");
         var archive=Path.Combine(downloads,"server.zip");var node=Path.Combine(downloads,"node.zip");
@@ -118,7 +127,7 @@ internal static class ServerSetup {
         await Run(data,Path.Combine(data,"node_modules","typescript","bin","tsc"),"-p","tsconfig.json");
         await Run(runtime,Path.Combine(runtime,"node_modules","typescript","bin","tsc"),"-p","tsconfig.json");
         await Run(root,Path.Combine(root,"Launcher","control.cjs"),"preflight");
-        progress.Report((30,"Server verified. Copying the Steam depot…"));
+        progress.Report((30,"Server verified."));
     }
 }
 internal static class Guide {
@@ -126,22 +135,26 @@ internal static class Guide {
 H1Z1 LAUNCHER                                         Windows x64  •  December 2016
 
 GET STARTED
-Run Z1-Setup.exe. If you chose the larger ZIP, extract it and run Install
-H1Z1.exe instead. Each player needs 64-bit Windows 10
-or 11, Steam signed in with your own Just Survive license, and about 28 GB
-free for the Steam depot and the separate working copy. Internet access is
-required for setup. The launcher downloads the server tools automatically.
-This package contains no retail game files.
-If setup lists a missing legacy DirectX component, get the DirectX End-User
-Runtime from Microsoft, then retry. Do not download individual DLLs.
+Use Windows 10 or 11, 64-bit. Open Steam and sign in with the account that
+owns Just Survive. Run the small setup file, or unzip the larger installer
+and run Install H1Z1.exe. Setup checks the signed release automatically.
+
+Click Install H1Z1. Setup finds the December 2016 files or requests them
+from Steam. For a new download, open Steam Guard in Steam Mobile, scan the
+code and confirm H1Z1 Launcher Setup for this PC. Keep that code private.
+The launcher never asks for your Steam password. Keep Steam open to play.
+
+Allow 28 GB free for a new download and the installed copy. The clean
+download is kept beside the installation for retries. Use Options to change
+the destination or choose your verified original files. If Microsoft asks
+to install legacy DirectX, complete its setup. To host without Steam or
+retail files, choose Options > Server only. Add your own game later with
+Launch Game. Internet access is required for the initial installation.
+
+Steam must grant access to app 295110, depot 295111, manifest
+8395659676467739522. This package contains no retail game files.
+Microsoft DirectX help
 https://www.microsoft.com/en-us/download/details.aspx?id=35
-
-Use Copy command & open Steam. Paste this line in Steam's Console and press Enter.
-download_depot 295110 295111 8395659676467739522
-
-Wait for Steam to say the download is complete. Select the depot_295111 folder
-it reports and a new destination outside Steam. Click Install H1Z1.
-Do not install the current store version. Cancel any such offer.
 
 PLAY
 Open H1Z1 Launcher and click Launch Game. Pick your world in the

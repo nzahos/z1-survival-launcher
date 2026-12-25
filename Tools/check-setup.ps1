@@ -6,7 +6,7 @@ $root=Split-Path -Parent $PSScriptRoot
 $test=Join-Path $root 'State\Publisher\Tests'
 $build=Join-Path $root 'State\Build'
 $bin=Get-Item -LiteralPath $Executable
-if($bin.VersionInfo.ProductName -ne 'H1Z1 Launcher Setup' -or $bin.VersionInfo.FileVersion -ne '1.5.4.0'){throw 'Unexpected setup binary'}
+if($bin.VersionInfo.ProductName -ne 'H1Z1 Launcher Setup' -or $bin.VersionInfo.FileVersion -ne '1.5.5.0'){throw 'Unexpected setup binary'}
 $spec=[Diagnostics.ProcessStartInfo]::new()
 $spec.FileName=$bin.FullName
 $spec.WorkingDirectory=$bin.DirectoryName

@@ -19,7 +19,7 @@ $files='Bootstrap.cs','Feed.cs','ReleaseKey.cs'|ForEach-Object {Join-Path $sourc
 & dotnet $compiler /nologo /noconfig /nostdlib+ /deterministic+ "/pathmap:$root=/_/source" /warnaserror+ /langversion:5 /codepage:65001 /target:winexe /platform:x64 /optimize+ /debug- "/win32icon:$icon" "/resource:$mark,Mark.jpg" "/out:$exe" $refs $files
 if($LASTEXITCODE -ne 0){throw 'Setup compilation failed'}
 $bin=Get-Item -LiteralPath $exe
-if($bin.VersionInfo.ProductName -ne 'H1Z1 Launcher Setup' -or $bin.VersionInfo.FileVersion -ne '1.5.4.0' -or $bin.Length -gt 200000){throw 'Unexpected setup file'}
+if($bin.VersionInfo.ProductName -ne 'H1Z1 Launcher Setup' -or $bin.VersionInfo.FileVersion -ne '1.5.5.0' -or $bin.Length -gt 200000){throw 'Unexpected setup file'}
 "Built $($bin.Name)   $($bin.Length) bytes   $((Get-FileHash -LiteralPath $exe).Hash)"
 if($Test){
     & (Join-Path $PSScriptRoot 'check-setup.ps1') -Executable $exe -Check fixture

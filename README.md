@@ -6,13 +6,16 @@ Play a persistent solo world or host a private game with friends using your own 
 
 ## Get started
 
-1. Sign in to Steam with the account that owns Just Survive. You need 64-bit Windows 10 or 11 and about 28 GB free with a fresh depot download.
-2. Run **Z1-Setup.exe** and choose **Download and continue**. Setup checks the project signature and downloads the full Windows installer. You don’t need a GitHub account.
-3. Already have the original December 22 depot? Point setup at that folder. Otherwise choose **Copy command & open Steam**, paste in the Steam Console and press Enter. Wait for Steam to confirm the depot download is complete. If Steam offers to install the current store version, cancel that offer.
-4. Pick a new install folder outside Steam and click **Install H1Z1**. Setup builds the server automatically and verifies the separate working copy. Keep Steam signed in when playing.
-5. Open **H1Z1 Launcher**. Choose **Launch Game** to play or **Host Server** to set up a world for friends. Choose **Single Player** or **Multiplayer** on the H1Z1 title screen. Your solo progress stays on this PC, even when a friend’s server is offline.
+1. Open **Steam** and sign in with the account that owns Just Survive.
+2. Run **Z1-Setup.exe** and click **Install H1Z1**. If setup says **Waiting for Steam**, open Steam and wait a moment. The button enables automatically.
+3. If you see an approval code, open **Steam Guard** in Steam Mobile, scan the code and confirm **H1Z1 Launcher Setup** for this PC. Setup downloads and verifies the December 2016 files, builds the server and opens the launcher.
+4. Choose **Launch Game**. Pick **Single Player** or **Multiplayer** in H1Z1. Leave Steam signed in while you play.
 
-The game is retired. Steam must still grant the owning account access to app 295110, depot 295111, manifest 8395659676467739522. No retail files, account access or Steam inventory are provided. The launcher does not install the current game branch.
+On a new PC allow 28 GB free and an internet connection. Use 64-bit Windows 10 or 11. The installer handles the downloads. You don’t need a GitHub account or a Steam Console command. Complete Microsoft’s DirectX prompts if they appear.
+
+**Already have the original files?** Setup checks the standard Steam library download locations first. Use **Options → Browse** for an original folder elsewhere. Verified files skip the phone approval. A fresh Steam download needs Steam Mobile and access to app 295110, depot 295111, manifest 8395659676467739522. Only approve a request you just started. Keep the code private. The installer never asks for a Steam password or reads the desktop client’s login tokens.
+
+**Hosting on a separate PC?** Under **Options**, turn on **Server only**. This installs the launcher and server without Steam or game files. It uses navigation surfaces for NPCs. Choose **Launch Game** to add your game files later and enable the detailed terrain checks.
 
 ## Play together
 
@@ -33,8 +36,9 @@ The game is retired. Steam must still grant the owning account access to app 295
 
 ## Setup and updates
 
-- Setup uses the Windows .NET Framework for the small downloader and bundles the desktop runtime with the main application. It retrieves portable Node.js, a pinned server revision and its package dependencies automatically. It does not add a system service or change your firewall. Older DirectX components may require [Microsoft’s DirectX installer](https://www.microsoft.com/en-us/download/details.aspx?id=35).
-- Use the **H1Z1 Launcher** desktop shortcut. Look for the red play badge. The game window uses the plain **H1Z1** icon. After an update, the launcher archives matching **Z1 Survival Launcher** and **Play Solo** shortcuts under `State\RetiredShortcuts` and leaves custom links in place.
+- Setup uses the Windows .NET Framework for the small downloader and bundles the desktop runtime with the main application. It retrieves portable Node.js, a pinned server revision and its package dependencies automatically. It does not add a system service or change your firewall. If required, it checks and opens [Microsoft’s DirectX installer](https://www.microsoft.com/en-us/download/details.aspx?id=35). You may need to approve it in Windows.
+- The clean Steam download stays beside the installation. A retry checks completed files and resumes with what’s missing. Use **Options → Change** to choose a different install drive. To update an existing installation, open the installed launcher.
+- Use the **H1Z1 Launcher** desktop shortcut. Look for the red play badge. The game window uses the plain **H1Z1** icon. After an update, the launcher archives matching **Z1 Survival Launcher** and **Play Solo** shortcuts under `State\RetiredShortcuts` and leaves custom links in place. Open it once after an update to refresh the desktop icon. Keep the `State\LauncherIcons` folder with the installation.
 - The launcher checks this GitHub project for a newer release before play. Choose **Update and restart** or **Later**. Stop your worlds and close H1Z1 before updating. If the update check cannot reach GitHub, you can still use the installed version. The updater preserves saves, settings, bookmarks and Steam files.
 - The project signs the release record. The Windows executables do not carry an Authenticode certificate. Compare the original setup file with the checksum on the [release page](https://github.com/nzahos/z1-survival-launcher/releases/latest). The ZIP is an alternative to the small download. It still needs the setup connections described above.
 - The title screen appears automatically. Use **Main Menu** on the survivor screen to change your choice. Multiplayer, saved addresses, passwords and admin controls run inside the game window. They use Windows child controls. The original client handles the selected server, survivor and **Join Game**.

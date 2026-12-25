@@ -45,13 +45,29 @@ Portable Node.js is downloaded from https://nodejs.org/dist/v24.24.0/
 and retains its own LICENSE. Individual server dependency notices are
 included in the respective npm packages on the installing computer.
 
+Steam download and approval libraries
+See Setup for the license texts, copyright notices and third-party credits.
+SteamKit2 3.5.0 by the SteamRE team uses the GNU Lesser General Public
+License, version 2.1. The library is unmodified. Source for this version
+https://github.com/SteamRE/SteamKit/tree/49387aec55c24104946af7a7b160148358e538b4
+The linked application source, dependency lockfile and BUILDING.md let
+you rebuild with a modified library for your own use. You may modify
+and reverse engineer the application for debugging those modifications
+under the applicable library license.
+QRCoder 1.7.0 (MIT) https://github.com/Shane32/QRCoder
+protobuf-net and protobuf-net.Core 3.4.30 (Apache-2.0)
+https://github.com/protobuf-net/protobuf-net
+ZstdSharp.Port 0.8.8 (MIT) https://github.com/oleg-st/ZstdSharp
+System.IO.Hashing 10.0.12 (MIT) https://github.com/dotnet/runtime
+
 Local terrain reader
 LZHAM Alpha8, Copyright 2009-2011 Richard Geldreich, Jr. MIT license.
 https://github.com/richgel999/lzham_alpha/tree/4f4544d9a490e088ae6fd63692c46d51bec0a392
 See LZHAM-license.txt. The decoder is built from that revision with Zig
 0.14.1 as a bounded WebAssembly module. Source for the host-specific
 adapter is in Source/Tools/Heights. No retail terrain is bundled. The host
-reads local heights in memory from its own verified install.
+reads local heights in memory from its own verified install. A standalone
+server with no client installed uses navigation surfaces instead.
 
 Additional server integration changes in 1.3 (23 December 2026)
 NPC placement, local ground contact, patrols, sensory and melee checks,
@@ -62,6 +78,6 @@ Direct IP access, optional password checks, game menu controls, live player
 limits, guest traffic accounting, update and recovery tools, vehicle signals,
 wildlife hearing, container and crafting values, and removal of starter gifts.
 The corresponding launcher, server integration and build sources are at
-https://github.com/nzahos/z1-survival-launcher/tree/v1.5.4
+https://github.com/nzahos/z1-survival-launcher/tree/v1.5.5
 A release signature authenticates the update record. It is separate from
 a Windows Authenticode publisher certificate.

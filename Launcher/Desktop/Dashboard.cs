@@ -55,7 +55,10 @@ internal sealed class Dashboard:Shell {
         restore=ButtonOf("Restore world",Restore);
         config=ButtonOf("Configuration",()=>Try(()=>Files.Open(Path.Combine(Environment.SystemDirectory,"notepad.exe"),Config)));
         var logs=ButtonOf("View logs",()=>Try(()=>{var dir=Path.Combine(StorageDir,"Logs");Directory.CreateDirectory(dir);Files.Open(dir);}));
-        var graphics=ButtonOf("Graphics",()=>Try(()=>new GraphicsWindow{Owner=this}.ShowDialog()));
+        var graphics=ButtonOf("Graphics",()=>Try(()=>{
+            if(SetupFlow.HostOnly(Files.Root))throw new IOException("Add the game through Launch Game before changing graphics.");
+            new GraphicsWindow{Owner=this}.ShowDialog();
+        }));
         launchGame=HomeAction("LaunchGame",launchLabel,"M2 0 L20 11 L2 22 Z",()=>_=Launch(),true);
         hostServer=HomeAction("HostServer",hostLabel,
             "F0 M1 1 H23 V10 H1 Z M4 4 H7 V7 H4 Z M10 4 H20 V7 H10 Z M1 14 H23 V23 H1 Z M4 17 H7 V20 H4 Z M10 17 H20 V20 H10 Z",
@@ -398,6 +401,11 @@ internal sealed class Dashboard:Shell {
             if(!later&&available!=null&&Offer())return;
         }finally{checkingPlay=false;Update();}
         if(leaving||!IsVisible||busy||playing)return;
+        if(SetupFlow.HostOnly(Files.Root)){
+            new InstallWindow(true){Owner=this}.ShowDialog();
+            if(!SetupFlow.HostOnly(Files.Root))LaunchMessage("Game installed. Choose Launch Game to play.");
+            return;
+        }
         playing=true;Update();
         LaunchMessage("Checking the game files and opening H1Z1…");
         try{
