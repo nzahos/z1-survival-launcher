@@ -142,7 +142,7 @@ and run Install H1Z1.exe. Setup checks the signed release automatically.
 Click Install H1Z1. Setup finds the December 2016 files or requests them
 from Steam. For a new download, open Steam Guard in Steam Mobile, scan the
 code and confirm H1Z1 Launcher Setup for this PC. Keep that code private.
-The launcher never asks for your Steam password. Keep Steam open to play.
+The installer never asks for your Steam password. Keep Steam open during setup.
 
 Allow 28 GB free for a new download and the installed copy. The clean
 download is kept beside the installation for retries. Use Options to change
@@ -158,18 +158,24 @@ https://www.microsoft.com/en-us/download/details.aspx?id=35
 
 PLAY
 Open H1Z1 Launcher and click Launch Game. Pick your world in the
-H1Z1 main menu. You do not need to host a server to play on your own.
+H1Z1 main menu. Hosting is optional. After setup our launcher opens the
+verified local game directly. It does not sign in to Steam to play.
+The original game can still close while loading or ask Steam to install
+another version. Cancel the offer and let the launcher finish saving.
+Let the opening logos play or left-click to skip.
 
 • In Single Player, pick a save and choose Play World. To start fresh,
   select Create World and choose a world name, survivor and appearance.
-  Loading starts right away. Keep Steam signed in. No host is needed.
+  Loading starts right away. No separate host is needed. The list shows
+  the saved survivor, play time and kills. Play time starts on world entry.
   If H1Z1 asks for confirmation, click Join Server on the ready screen.
 • Rename changes only the label. Archive hides a save until you select
   Archived and Restore. Backups > Restore as Copy makes a separate world.
 • Choose Multiplayer. Select My private server to play on your own host,
   or choose a saved name to join a friend. Click Select Server. Players
   shows the number in the world and the server capacity.
-• In Multiplayer, choose or create a survivor, then click Join Game.
+• Check the server name and player count above Main Menu.
+  Choose or create a survivor, then use the original join button.
   During a rush of joins, wait for the countdown on the server row to finish.
   The host accepts five new sessions per minute. See Max players below.
   If the client closes, keep the launcher open until it finishes saving.

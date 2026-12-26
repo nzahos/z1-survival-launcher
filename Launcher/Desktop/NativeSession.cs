@@ -23,7 +23,15 @@ internal sealed class NativeSession:ITools,IDisposable {
     bool closing,worldLoaded,menuVisible;
     internal bool AtMenu=>menuVisible&&!closing&&connected==0&&!worldLoaded;
     string final="";
-    int selectionId,worldId;
+    int selectionId,worldId,focused;
+    string? focusedAddress;
+    internal string? Population(){
+        if(focused==2)return MultiplayerMenu.ThisHost()?.Info?.Population??"Offline";
+        if(focused<100)return null;
+        return saved.TryGetValue(focused,out var row)&&row.Address==focusedAddress&&
+            recent.TryGetValue(focused,out var known)&&Environment.TickCount64-known.At<=45000?
+            known.Info.Population:"Offline";
+    }
     TaskCompletionSource<WorldResult>? world;
     Action<string>? report;
     internal bool OpeningServer{get;private set;}
@@ -189,6 +197,7 @@ internal sealed class NativeSession:ITools,IDisposable {
             Write(new{op="focus",id,request=++selectionId,rows=Rows(data)});
             if(!await ack.Task.WaitAsync(TimeSpan.FromSeconds(6),stop.Token)||!AtMenu)
                 throw new IOException("This server is no longer available. Refresh the list and try again.");
+            focused=id;focusedAddress=row?.Address;
             Log(id==2?"Local multiplayer selected.":"Saved server selected.");
         }catch(TimeoutException){throw new IOException("The survivor list did not respond. Please try again.");}
         finally{selection=null;}
@@ -221,15 +230,14 @@ internal sealed class NativeSession:ITools,IDisposable {
         try{
             while(!closing){
                 await Task.Delay(500,stop.Token);
-                if(!worldLoaded&&connected is 1 or 2&&selected is LocalTools){
-                    var folder=Files.State(connected==1?"solo":"coop");
-                    var status=Files.Read<HostState>(Path.Combine(folder,"status.json"));
+                if(!worldLoaded&&connected is 1 or 2&&selected is LocalTools local){
+                    var status=local.Status;
                     if(status!=null&&status.Updated>=handedOff&&status.Phase!=latestPhase){
                         latestPhase=status.Phase;
                         Log("Local host stage "+latestPhase+".");
                     }
                 }
-                if(!worldLoaded&&connected!=0&&Roster is Roster value&&value.Players.Any(p=>p.Slot==Slot&&(p.InWorld||connected!=1&&p.Ready))) {
+                if(!worldLoaded&&connected!=0&&Roster is Roster value&&value.Players.Any(p=>p.Slot==Slot&&p.InWorld)) {
                     worldLoaded=true;Log("World load confirmed.");
                     var player=value.Players.First(p=>p.Slot==Slot);
                     update(connected<100||player.CanAdmin?"Connected. Type /admin in chat to enable F8.":"Connected to the server.",false);
@@ -269,10 +277,19 @@ internal sealed class NativeSession:ITools,IDisposable {
             await read;
             if(child.ExitCode!=0)throw new IOException(final.Length>0?final:"Menu service stopped without confirming shutdown. Check View logs.");
         }
+        if(connected==1&&final=="World saved. Backup verified. Server stopped.")Log(final);
         if(selected is Link {Removal:string reason}){update(reason,true);return;}
-        if(connected!=0&&!worldLoaded)throw new IOException("H1Z1 closed during loading. "+final+" Cancel any Steam install offer. See View logs.");
+        if(connected!=0&&!worldLoaded){
+            bool early=selected is LocalTools local&&handedOff>0&&local.Status?.LastEarlyLogout>=handedOff;
+            Log(early?"The game sent a logout request before world entry.":"No confirmed world entry before exit.");
+            throw new IOException(LoadFailure(early,connected==1&&final=="World saved. Backup verified. Server stopped."));
+        }
         if(result!=0)throw new IOException("H1Z1 closed with exit code "+result+". Check View logs.");
         update(final.Length>0?final:"Game closed.",false);
+    }
+    internal static string LoadFailure(bool early,bool backup){
+        string message=early?"H1Z1 logged out during loading.":"H1Z1 closed before entering the world.";
+        return message+(backup?" Backup verified.":"")+" Cancel any Steam install offer. See View logs.";
     }
     public void Changed()=>_=Refresh(true);
     public void Dispose(){

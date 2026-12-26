@@ -15,6 +15,9 @@ function once(src,before,after) {
 }
 function inventoryPackets(src){
   src=require('./motion.cjs').handlers(src,once);
+  // Track time only at the server's normal, synchronized player release.
+  const release='if (!client.characterReleased)\n                    return;\n                if (isFirstReleased) {';
+  src=once(src,release,release.replace('if (isFirstReleased) {','server.survivalTime?.release(client);\n                if (isFirstReleased) {'));
   const dismantle='case enums_1.ItemUseOptions.SALVAGE:';
   src=once(src,dismantle,dismantle+' if(server.crafting&&!server.isBattleRoyale()) return server.crafting.salvage(client,character,item,count,animationId);');
   src=once(src,'vehicle.hotwire(server);','vehicle.hotwire(server,client,item);');
@@ -51,6 +54,10 @@ function inventoryWire(src){
 function recurve(src){
   src=require('./definitions.cjs').freshWorld(src,once);
   src=require('./motion.cjs').zone(src,once);
+  // Legacy solo characters can have lastLoginDate="0x0". Adding the
+  // time since 1970 on logout sends their survival start decades ahead.
+  const shift='client.character.metrics.startedSurvivingTP +=\n                Date.now() - Number(client.character.lastLoginDate);';
+  src=once(src,shift,'if (!this.survivalTime) '+shift);
   // Only the serialized file adapter releases the guard on completion.
   // No stale timer can drop the guard while a subsequent save is active.
   const cooldown=`setTimeout(() => {

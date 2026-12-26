@@ -39,8 +39,10 @@ Open **Host Server → Manage players**. Look up a current or past player by nam
 1. Choose **Launch Game**. On the H1Z1 title screen choose **Multiplayer → Add Server**. From the survivor screen you can also click **Add Server** directly.
 2. Paste the IP with or without `:31117`. Use the public IP from outside the home or the host’s local IP on the same LAN. Give the server a name if you like. Click **Add Server**.
 3. A padlock means this server requires a password. Enter the host’s password below the list and choose **Unlock**. Never enter a Steam password here. Open servers need no approval.
-4. Choose or create a survivor in H1Z1 and click **Join Game**. Click **Main Menu** if you want to pick a different world first.
+4. Confirm the server name and player count above **Main Menu**. Choose or create a survivor and use the original join button. Click **Main Menu** to choose another world.
 5. On a later visit, select a saved name under **Multiplayer** and choose **Select Server**, **Connect** or **Enter Password**. Protected servers require the password again after a game or host restart. This PC keeps a protected survivor login. It never saves the password. If the IP changes, edit the same entry. If the server identity changes, check with the host before entering a password.
+
+If H1Z1 closes while loading, wait for the launcher to finish saving. The original game may ask Steam to install another version. Cancel that offer. A verified backup confirms the save, and the player count confirms who entered.
 
 **Players** counts survivors in the world. A player who is loading can hold a place before the count changes. In **Single Player**, choose a local save and click **Play World**, or use **Create World** to start a new survivor. These worlds save separately and work while you host or while friends are offline.
 

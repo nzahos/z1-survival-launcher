@@ -1,6 +1,6 @@
 # H1Z1 Launcher
 
-Play a persistent solo world or host a private game with friends using your own December 2016 Just Survive Steam files. You choose your server and survivor in H1Z1’s original menu.
+Play a persistent solo world or host a private game with friends using your own December 2016 Just Survive Steam files. Choose your world in the H1Z1 game window. Multiplayer keeps the original survivor controls.
 
 **[Download H1Z1 Launcher for Windows x64](https://github.com/nzahos/z1-survival-launcher/releases/latest/download/Z1-Setup.exe)**  ·  [All download options and checksums](https://github.com/nzahos/z1-survival-launcher/releases/latest)  ·  [Host and join guide](HOSTING.md)
 
@@ -9,7 +9,9 @@ Play a persistent solo world or host a private game with friends using your own 
 1. Open **Steam** and sign in with the account that owns Just Survive.
 2. Run **Z1-Setup.exe** and click **Install H1Z1**. If setup says **Waiting for Steam**, open Steam and wait a moment. The button enables automatically.
 3. If you see an approval code, open **Steam Guard** in Steam Mobile, scan the code and confirm **H1Z1 Launcher Setup** for this PC. Setup downloads and verifies the December 2016 files, builds the server and opens the launcher.
-4. Choose **Launch Game**. Pick **Single Player** or **Multiplayer** in H1Z1. Leave Steam signed in while you play.
+4. Choose **Launch Game**. Let the opening logos play or left-click to skip. Pick **Single Player** or **Multiplayer** in H1Z1.
+
+**Known issue with the December client** — Some sessions end during loading. The original game can also ask Steam to install a different version. Cancel that offer and allow the launcher to finish saving. Launch Game starts the verified local executable directly. The launcher uses Steam sign-in only for installation. A local or hosted server can start successfully even when the original client fails to enter it.
 
 On a new PC allow 28 GB free and an internet connection. Use 64-bit Windows 10 or 11. The installer handles the downloads. You don’t need a GitHub account or a Steam Console command. Complete Microsoft’s DirectX prompts if they appear.
 
@@ -26,10 +28,10 @@ On a new PC allow 28 GB free and an internet connection. Use 64-bit Windows 10 o
 | Join a friend | Click **Multiplayer → Add Server** in H1Z1. Enter the host’s IPv4 with or without `:31117` and choose **Add Server**. Manage saved names under **Multiplayer**. The name is optional. Open servers let you in directly. |
 | Require a password | With your server stopped, choose **Host Server → Set password**. Set it before you start hosting. **Change password** also offers **Remove password**. |
 | Join a protected server | Look for the padlock or **[PW]**. Enter the server password below the list and choose **Unlock**. On later visits open **Multiplayer → Enter Password**. Never use your Steam password. |
-| Continue solo | In H1Z1 choose **Single Player**, select your saved world and click **Play World**. The loading page shows the current step. If H1Z1 asks for a final confirmation, use **Join Server** on the ready screen. |
+| Continue solo | In H1Z1 choose **Single Player**, select your saved world and click **Play World**. The list shows the survivor, time played, and kills. The loading page shows the current step. If H1Z1 asks for a final confirmation, use **Join Server** on the ready screen. |
 | Start another world | Choose **Single Player → Create World**. Enter a world name and survivor name, choose an appearance and select **Create & Play**. Each save keeps its own progress, settings and backups. |
 | Manage solo saves | **Rename** changes the display name. **Archive** hides the world until you choose **Archived → Restore**. Use **Backups → Restore as Copy** to open a previous save as a separate world. |
-| Enter a multiplayer world | Choose a name in **Multiplayer** and click **Select Server**. The host uses **My private server**. Select or create a survivor in H1Z1 and click **Join Game**. |
+| Enter a multiplayer world | Choose a name in **Multiplayer** and click **Select Server**. The host uses **My private server**. Check the name and player count above **Main Menu**. Choose or create a survivor and use the original join button. |
 | Set a limit | Type a total under **Max players**, including the host, and click **Apply**. Clear the box or enter 0 for Unlimited. Eight is the default. Larger groups can experience lag. |
 | Manage a running server | Choose **Manage Server** to see the player count and log. Ask everyone to exit the game before you stop or restart the server. |
 | Manage players | Open **Host Server → Manage players**. Find current or past players, promote or revoke an admin, kick someone for this session or ban a login. Filter by **Banned** to unban it. |
@@ -44,6 +46,7 @@ On a new PC allow 28 GB free and an internet connection. Use 64-bit Windows 10 o
 - Use the **H1Z1 Launcher** desktop shortcut. Look for the red play badge. The game window uses the plain **H1Z1** icon. After an update, the launcher archives matching **Z1 Survival Launcher** and **Play Solo** shortcuts under `State\RetiredShortcuts` and leaves custom links in place. Open it once after an update to refresh the desktop icon. Keep the `State\LauncherIcons` folder with the installation.
 - The launcher checks this GitHub project for a newer release before play. Choose **Update and restart** or **Later**. Stop your worlds and close H1Z1 before updating. If the update check cannot reach GitHub, you can still use the installed version. The updater preserves saves, settings, bookmarks and Steam files.
 - The project signs the release record. The Windows executables do not carry an Authenticode certificate. Compare the original setup file with the checksum on the [release page](https://github.com/nzahos/z1-survival-launcher/releases/latest). The ZIP is an alternative to the small download. It still needs the setup connections described above.
+- A failed join before the first player release leaves an existing survivor’s saved row untouched. Play time starts on entry. On old saves with a damaged survival timer, the current life starts counting from the next successful entry. Total play time and kill counts are preserved.
 - The title screen appears automatically. Existing single-player saves appear as **My World** with the saved survivor’s name. Use **Main Menu** to change your choice. The saved-world list, multiplayer browser, passwords and admin controls run inside the H1Z1 window. Multiplayer uses the original survivor and join controls.
 - Exit through the game and keep the launcher open until it confirms the save. If H1Z1 closes during loading, let the launcher finish saving before trying again. Cancel any offer to install a different Steam build.
 - Exclusive fullscreen uses borderless mode for the play session. The launcher restores the previous mode on normal exit if you left it unchanged. Windowed and borderless settings are kept.

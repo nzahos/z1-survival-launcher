@@ -88,12 +88,16 @@ internal static class ComponentChecks {
         Require(Depot.Digest(Path.Combine(Files.Root,"Launcher","height.wasm"))==Depot.Digest(Path.Combine(setup,"Launcher","height.wasm")),"Terrain reader out of date");
         const string template="survival.example.yaml";
         Require(Depot.Digest(Path.Combine(Files.Root,"Server","Config",template))==Depot.Digest(Path.Combine(setup,"Server","Config",template)),"World template out of date");
+        Require(NativeSession.LoadFailure(true,true).Contains("logged out")&&NativeSession.LoadFailure(true,true).Contains("Backup verified.")&&
+            !NativeSession.LoadFailure(false,false).Contains("verified")&&!NativeSession.LoadFailure(false,false).Contains("logged out"),
+            "Interrupted loads must distinguish a confirmed logout and backup from a transport loss.");
         var originalApp=Environment.GetEnvironmentVariable("SteamAppId");
         var originalGame=Environment.GetEnvironmentVariable("SteamGameId");
         foreach(bool menu in new[]{true,false}){
             var launch=GameSession.LaunchSettings(menu);
             Require(!launch.UseShellExecute&&launch.WorkingDirectory==Files.Work&&launch.FileName==Path.Combine(Files.Work,"H1Z1.exe"),"Launch folder");
-            Require(launch.Environment["SteamAppId"]=="295110"&&launch.Environment["SteamGameId"]=="295110","Steam app identity");
+            Require((launch.Environment.TryGetValue("SteamAppId",out var appId)?appId:null)==originalApp&&
+                (launch.Environment.TryGetValue("SteamGameId",out var gameId)?gameId:null)==originalGame,"Launcher changed the client's platform context");
             Require(launch.Arguments=="sessionid={\"sessionId\":\"0\",\"gameVersion\":2} server=127.0.0.1:"+(menu?"1125":"1115"),"Command line");
         }
         Require(Environment.GetEnvironmentVariable("SteamAppId")==originalApp&&Environment.GetEnvironmentVariable("SteamGameId")==originalGame,"Parent context changed");

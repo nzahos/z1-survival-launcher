@@ -72,13 +72,79 @@ function preserveFieldClocks(WDM) {
     return trapLoad.call(this,zone,data);
   };
 }
+// 0.50.0 admits a character into _characters before the loading screen
+// succeeds. Do not overwrite the roster with a partial inventory or charge
+// a minute for merely crossing a server timer boundary during a failed join.
+// Keep a separate monotonic clock for each survivor. A repeated release
+// packet must not reset it, and a delayed release cannot reopen a logout.
+const lives=new WeakMap();
+function survivalTime(zone,tick=()=>Math.floor(performance.now()),wall=Date.now){
+  const hook=(name,fn)=>zone.hookManager.hook(name,c=>{if(c?.character)fn(c.character);});
+  const valid=n=>Number.isSafeInteger(n)&&n>=0?n:0;
+  hook('OnLoadedCharacterData',u=>{
+    const m=u.metrics||{},now=wall(),start=valid(m.startedSurvivingTP);
+    const played=valid(u.playTime)*60000+Math.min(59999,valid(m.playRemainderMs));
+    // The legacy counter is a wall-clock timestamp. Bound its age by
+    // recorded play time. A future timestamp cannot date the current life.
+    const age=start&&start<=now?now-start:0;
+    const life=Math.min(played,Number.isSafeInteger(m.lifeMs)?valid(m.lifeMs):age);
+    lives.set(u,{played,life,active:null,entered:false,closed:false,tick});
+  });
+  function accrue(u,s){
+    if(s.active===null)return;
+    const now=s.tick(),delta=Math.max(0,now-s.active);
+    s.played+=delta;s.life+=delta;s.active=now;
+    u.playTime=Math.floor(s.played/60000);
+  }
+  function pause(u){
+    const s=lives.get(u);if(!s)return;
+    accrue(u,s);s.active=null;
+    return s;
+  }
+  hook('OnPlayerDied',pause);
+  hook('OnPlayerRespawned',u=>{const s=pause(u);if(s)s.life=0;});
+  hook('OnPlayerDisconnected',u=>{const s=pause(u);if(s)s.closed=true;});
+  // Preserve the upstream minute cadence for live rewards and /stats.
+  // Save and logout also capture any fraction of the last minute.
+  zone.playTimeManager.updatePlaytime=()=>{
+    for(const u of Object.values(zone._characters)){
+      const s=lives.get(u);
+      if(s)accrue(u,s);
+    }
+  };
+  zone.survivalTime={
+    release(c){
+      const u=c.character,s=lives.get(u);
+      if(!s||s.closed||!u.isReady||c.isLoading||!c.characterReleased||!c.isSynced)return;
+      s.entered=true;
+      if(s.active===null&&u.isAlive&&!u.isRespawning){
+        s.active=tick();u.metrics.startedSurvivingTP=wall()-s.life;
+      }
+    },
+    entered(c){return !!lives.get(c.character)?.entered;}
+  };
+  return zone.survivalTime;
+}
 function guardSaves(WDM,p) {
   preserveFieldClocks(WDM);
   require('./stations.cjs').saves(WDM);
   require('./upkeep.cjs').saves(WDM);
+  const convertAll=WDM.convertCharactersToSaveData;
+  WDM.convertCharactersToSaveData=function(characters,...args){
+    // mergeRoster preserves every omitted row. Other players in the same
+    // save still commit, including those that died after entering play.
+    return convertAll.call(this,characters.filter(u=>lives.get(u)?.entered!==false),...args);
+  };
   const convert=WDM.convertToCharacterSaveData;
   WDM.convertToCharacterSaveData=function(character,...args){
     const row=convert.call(this,character,...args);
+    const s=lives.get(character);
+    if(s?.entered){
+      const delta=s.active===null?0:Math.max(0,s.tick()-s.active);
+      const played=s.played+delta;
+      row.playTime=Math.floor(played/60000);
+      row.metrics={...row.metrics,playRemainderMs:played%60000,lifeMs:s.life+delta};
+    }
     if(typeof character.classicMedicine==='function')row.classicMedicine=character.classicMedicine();
     if(Array.isArray(character.classicRecipes))row.classicRecipes=character.classicRecipes.slice();
     return row;
@@ -114,6 +180,7 @@ function guardSaves(WDM,p) {
   };
 }
 function serializeSaves(zone,p,onSaved) {
+  if(zone.playTimeManager&&zone.hookManager)survivalTime(zone);
   if(zone.configManager)zone.worldSettings=require('./settings.cjs').install(zone,p);
   require('./loot.cjs').prepare(zone);
   require('./stations.cjs').prepare(zone);
@@ -171,4 +238,4 @@ function serializeSaves(zone,p,onSaved) {
     if(zone.worldSaveFailed)throw Error('Save failed. Inspect the log before continuing.');
   };
 }
-module.exports={guardSaves,mergeCharacter,mergeRoster,saveRows,serializeSaves};
+module.exports={survivalTime,guardSaves,mergeCharacter,mergeRoster,saveRows,serializeSaves};

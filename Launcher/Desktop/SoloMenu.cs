@@ -10,7 +10,7 @@ internal sealed class WorldLoading:ClientMenu {
     readonly TextBlock step,clock;
     readonly DispatcherTimer ticker;
     readonly Stopwatch elapsed=Stopwatch.StartNew();
-    internal WorldLoading(string world,string survivor,MenuArt? art=null,bool multiplayer=false):base(924,696,art){
+    internal WorldLoading(string world,string survivor,MenuArt? art=null,bool multiplayer=false):base(1210,736,art){
         GameBackground();
         var shade=new LinearGradientBrush();
         shade.StartPoint=new Point(0,0);shade.EndPoint=new Point(0,1);
@@ -36,7 +36,9 @@ internal sealed class WorldLoading:ClientMenu {
         var line=new Border{Height=1,Background=Paint("#68FFFFFF")};
         var block=Stack(tab,Gap(title,11),Gap(who,2),Gap(line,23),Gap(Pair(step,clock),21),Gap(bar,14));
         block.VerticalAlignment=VerticalAlignment.Bottom;
-        var content=new Grid();content.Children.Add(Gap(block,b:30));
+        var content=new Grid();
+        var logo=Wordmark(310);logo.VerticalAlignment=VerticalAlignment.Top;logo.HorizontalAlignment=HorizontalAlignment.Right;
+        content.Children.Add(logo);content.Children.Add(Gap(block,b:30));
         Page(content);
         ticker=Clock(250,()=>clock.Text=elapsed.Elapsed.ToString(@"m\:ss"));
         Loaded+=(_,_)=>move.BeginAnimation(TranslateTransform.XProperty,
@@ -61,7 +63,7 @@ internal sealed class WorldEditor:ClientMenu {
     internal string WorldName=>name.Text.Trim();
     internal string Character=>player.Text.Trim();
     internal int Head=>Models[option].Head;
-    internal WorldEditor(SavedWorld? world,bool rename,MenuArt art):base(650,562,art){
+    internal WorldEditor(SavedWorld? world,bool rename,MenuArt art):base(rename?650:1070,rename?482:635,art){
         this.rename=rename;source=world;
         GameBackground();
         var title=Caption(rename?"RENAME WORLD":world==null?"CREATE WORLD":"CREATE SURVIVOR",36);
@@ -73,17 +75,45 @@ internal sealed class WorldEditor:ClientMenu {
         var text=Caption("WORLD NAME",16);
         var form=Stack(text,Gap(name,6));
         appearance=Caption(Models[0].Text,18);appearance.TextAlignment=TextAlignment.Center;
+        var card=new Image{Stretch=Stretch.Uniform,Width=300,Height=225,RenderTransformOrigin=new(.5,.5),RenderTransform=new RotateTransform(-6)};
+        RenderOptions.SetBitmapScalingMode(card,BitmapScalingMode.HighQuality);
+        card.Effect=new System.Windows.Media.Effects.DropShadowEffect{ShadowDepth=6,BlurRadius=10,Opacity=.83};
+        var choices=new List<Border>();
+        void ShowModel(int index){
+            option=(index+Models.Length)%Models.Length;
+            appearance.Text=Models[option].Text;card.Source=Art.Portrait(Head);
+            for(int i=0;i<choices.Count;i++){
+                choices[i].BorderBrush=i==option?Paint("#F45B21"):Paint("#423F40");
+                choices[i].Opacity=i==option?1:.76;
+                AutomationProperties.SetItemStatus(choices[i].Child,i==option?"Selected":"");
+            }
+        }
         if(!rename){
             form.Children.Add(Gap(Caption("SURVIVOR NAME",16),22));
             form.Children.Add(Gap(player,6));
             form.Children.Add(Gap(Caption("APPEARANCE",16),22));
             Button Arrow(string direction,int change){
-                var b=CommandButton(direction,()=>{option=(option+change+Models.Length)%Models.Length;appearance.Text=Models[option].Text;});
+                var b=CommandButton(direction,()=>ShowModel(option+change));
                 b.Width=49;b.Height=39;b.FontSize=24;
                 AutomationProperties.SetName(b,change>0?"Next appearance":"Previous appearance");return b;
             }
             var selector=Pair(Arrow("‹",-1),Pair(appearance,Arrow("›",1)),49,true);
-            form.Children.Add(Gap(new Border{Background=Paint("#252525"),Child=selector},6));
+            var lineup=new System.Windows.Controls.Primitives.UniformGrid{Rows=1};
+            for(int i=0;i<Models.Length;i++){
+                int index=i;
+                var face=CommandButton((i+1).ToString(),()=>ShowModel(index));
+                face.Height=76;face.Padding=new(0);face.FontSize=19;
+                if(Resources["Head"+Models[i].Head] is System.Windows.Media.Imaging.BitmapSource portrait){
+                    var brush=new ImageBrush(portrait){Stretch=Stretch.UniformToFill};
+                    face.Content=new Border{Width=88,Height=73,Background=brush,IsHitTestVisible=false};
+                }
+                AutomationProperties.SetName(face,Models[i].Text);
+                var border=new Border{BorderThickness=new(3),Margin=new(0,0,i<Models.Length-1?8:0,0),Child=face};
+                choices.Add(border);lineup.Children.Add(border);
+            }
+            ShowModel(0);
+            form.Children.Add(Gap(lineup,9));
+            form.Children.Add(Gap(new Border{Background=Paint("#252525"),Child=selector},8));
         }
         var accept=CommandButton(rename?"SAVE NAME":"CREATE & PLAY",Accept,"MenuLarge");
         accept.Height=55;accept.FontSize=23;accept.Width=239;accept.IsDefault=true;
@@ -93,7 +123,16 @@ internal sealed class WorldEditor:ClientMenu {
         notice=Info(rename?"Only the name changes. Your save stays where it is.":"Your world and survivor will be saved on this computer.",50,16);
         var band=new Border{Background=(Brush)FindResource("MenuHeading"),Height=8};
         var plate=new Border{Background=Paint("#F40D0D0D"),Padding=new(28,23,28,24),Child=Stack(form,Gap(notice,6,7),footer)};
-        var body=Stack(Gap(title,b:17),band,plate);body.VerticalAlignment=VerticalAlignment.Center;
+        var formSide=Stack(Gap(title,b:17),band,plate);
+        FrameworkElement body=formSide;
+        if(!rename){
+            var desk=new Grid{Height=324,ClipToBounds=true,Background=Art.Desk!=null?new ImageBrush(Art.Desk){Stretch=Stretch.UniformToFill}:Paint("#191817")};
+            desk.Children.Add(card);
+            var preview=Stack(Wordmark(264),Gap(Section("IDENTIFICATION",desk),20));
+            preview.VerticalAlignment=VerticalAlignment.Center;
+            body=Pair(Gap(preview,r:27),formSide,418,true);
+        }
+        body.VerticalAlignment=VerticalAlignment.Center;
         var page=new Grid();page.Children.Add(body);Page(page);
         Loaded+=(_,_)=>{if(name.IsReadOnly)player.Focus();else{name.Focus();name.SelectAll();}};
     }
@@ -144,16 +183,18 @@ internal sealed class SoloMenu:ClientMenu {
     readonly WorldService service;
     readonly ListBox list=new(){Height=460};
     readonly TextBlock heading,empty,help,status;
+    readonly ContentControl dossier=new(){HorizontalContentAlignment=HorizontalAlignment.Stretch};
+    SavedWorld? displayed;
+    bool painted;
     readonly Button back,archive,rename,toggle,create,play,backups;
     SavedWorld[] worlds=[];
     bool archived,busy,closed;
     SavedWorld? Selected=>list.SelectedItem as SavedWorld;
     internal SavedWorld? Confirmation{get;private set;}
     internal bool Entered{get;private set;}
-    internal SoloMenu(WorldService service,MenuArt? art=null):base(926,700,art){
+    internal SoloMenu(WorldService service,MenuArt? art=null):base(1234,700,art){
         this.service=service;
         GameBackground();
-        Resources["WorldMap"]=Art.Forest==null?Paint("#202522"):new ImageBrush(Art.Forest){Stretch=Stretch.UniformToFill};
         var title=Caption("SINGLE PLAYER",40);
         var subtitle=Caption("Worlds saved on this computer",17,true,Ash);
         back=CommandButton("‹    MAIN MENU",Close);
@@ -194,7 +235,7 @@ internal sealed class SoloMenu:ClientMenu {
         var actions=Pair(tools,play);
         var footer=new Border{Background=Paint("#222222"),Height=99,Padding=new(14,0,14,9),Child=Stack(status,actions)};
         var board=new Border{BorderThickness=new(1),BorderBrush=Paint("#393939"),Child=Stack(titles,table,footer)};
-        var body=new Grid();body.Children.Add(Stack(header,board));Page(body);
+        var body=new Grid();body.Children.Add(Stack(header,board));Page(Rail(body,dossier));
         list.SelectionChanged+=(_,_)=>Controls();
         list.MouseDoubleClick+=(_,e)=>{
             if(play.IsEnabled&&e.OriginalSource is DependencyObject source&&ItemsControl.ContainerFromElement(list,source) is ListBoxItem){
@@ -214,7 +255,45 @@ internal sealed class SoloMenu:ClientMenu {
         finally{Busy(false);}
     }
     void Busy(bool value){busy=value;if(!closed)Controls();}
+    void Details(){
+        var row=Selected;
+        if(painted&&row==displayed)return;
+        displayed=row;painted=true;
+        var content=new StackPanel();
+        bool saved=row is {Problem:null,Survivor.Length:>0};
+        var photo=new Grid{Height=181,ClipToBounds=true,Background=Paint("#191817")};
+        if(saved&&Art.Desk!=null)
+            photo.Background=new ImageBrush(Art.Desk){Stretch=Stretch.UniformToFill};
+        var picture=saved?Art.Portrait(row!.Head):Art.BrightForest??Art.Forest;
+        if(picture!=null){
+            var card=new Image{Source=picture,Stretch=saved?Stretch.Uniform:Stretch.UniformToFill};
+            if(saved){
+                card.Margin=new(21,17,21,17);card.RenderTransformOrigin=new(.5,.5);card.RenderTransform=new RotateTransform(-6);
+                card.Effect=new System.Windows.Media.Effects.DropShadowEffect{ShadowDepth=5,BlurRadius=9,Opacity=.9};
+            }
+            RenderOptions.SetBitmapScalingMode(card,BitmapScalingMode.HighQuality);
+            photo.Children.Add(card);
+        }
+        content.Children.Add(photo);
+        var details=new StackPanel{Margin=new(16,14,16,17)};
+        var title=Caption(saved?row!.Survivor:"Z1",24);
+        details.Children.Add(title);
+        if(saved){
+            if(row!.Respawning)details.Children.Add(Gap(Caption("Ready to respawn",16,true,Ash),6));
+            details.Children.Add(new Border{Height=11});
+            details.Children.Add(DetailLine("Time played",row.Duration,114));
+            details.Children.Add(DetailLine("Zombies killed",row.Zombies.ToString("N0"),114));
+            details.Children.Add(DetailLine("Wildlife killed",row.Wildlife.ToString("N0"),114));
+        }else{
+            var text=Caption(row?.Problem!=null?"Check your saved backups.":row==null?"Choose a world or create a new one.":"Choose your survivor to begin.",17,true,Ash);
+            text.TextWrapping=TextWrapping.Wrap;
+            details.Children.Add(Gap(text,8));
+        }
+        content.Children.Add(details);
+        dossier.Content=Section(saved?"SURVIVOR":"JUST SURVIVE",content);
+    }
     void Controls(){
+        Details();
         bool ok=Selected is {Problem:null}&&!busy;
         back.IsEnabled=list.IsEnabled=!busy;
         play.IsEnabled=ok&&!archived;

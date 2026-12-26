@@ -13,7 +13,7 @@ const system=path.join(process.env.SystemRoot,'System32');
 const gamePorts=(parallelSolo=false)=>parallelSolo?{login:12115,zone:12117}:{login:1115,zone:1117};
 const named=(name,args)=>execFileSync(path.join(system,name),args,{encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:16*1024*1024});
 function tasks(exe) {
-  assert(['H1Z1.exe','steam.exe'].includes(exe));
+  assert.equal(exe,'H1Z1.exe');
   return named('tasklist.exe',['/FI','IMAGENAME eq '+exe,'/NH','/FO','CSV']).split(/\r?\n/)
     .filter(l=>l.toLowerCase().startsWith('"'+exe.toLowerCase()+'","')).map(l=>Number(l.split('"')[3]));
 }
@@ -91,7 +91,4 @@ function checkClient(workingDir=working) {
     assert(fs.existsSync(path.join(system,name)),'Missing DirectX component '+name);
   }
 }
-function checkSteam() {
-  if(!tasks('steam.exe').length)throw Error('Open Steam and sign in to the account that owns Just Survive, then choose Launch Game.');
-}
-module.exports={gamePorts,working,node,tasks,endpoints,socketCheck,checkRuntime,checkConfig,checkClient,checkSteam};
+module.exports={gamePorts,working,node,tasks,endpoints,socketCheck,checkRuntime,checkConfig,checkClient};

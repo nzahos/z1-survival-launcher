@@ -52,7 +52,8 @@ function library(base=paths()) {
   function describe(key){
     const p=resolve(key),meta=info(p);
     const roster=path.join(p.world,'h1emu','single_player_characters2016.json');
-    let last=0,name='',head=0;
+    let last=0,name='',head=0,minutes=0,zombies=0,wildlife=0,respawning=false;
+    const count=v=>Number.isSafeInteger(v)&&v>=0?v:0;
     if(fs.existsSync(roster)){
       dir(path.dirname(roster));
       const file=regular(roster),rows=read(roster);
@@ -61,13 +62,17 @@ function library(base=paths()) {
         const c=rows[0];
         check(typeof c?.characterName==='string'&&c.characterName.length&&c.characterId,'Check the saved survivor.');
         name=c.characterName;last=Math.trunc(file.mtimeMs);
+        // The server records one unit per full minute. Never expose the
+        // survivor ID, inventory, position or account data to the library.
+        minutes=count(c.playTime);zombies=count(c.metrics?.zombiesKilled);
+        wildlife=count(c.metrics?.wildlifeKilled);respawning=c.isRespawning===true;
         head=c.gender==2?(c.headActor?.includes('_03.')?6:3):c.headActor?.includes('_03.')?5:c.headActor?.includes('_02.')?2:1;
       }
     }
     const known=fs.existsSync(p.history)||fs.readdirSync(p.backups).some(n=>n.endsWith('-shutdown'));
     if(!meta&&!name&&!known&&!fs.readdirSync(p.world).length)return null;
     if(!name&&known&&!fs.existsSync(roster))throw Error('Missing saved survivor file.');
-    return {key,name:meta?.name??'My World',survivor:name,head,last,created:meta?.created??last,archived:!!meta?.archived};
+    return {key,name:meta?.name??'My World',survivor:name,head,last,minutes,zombies,wildlife,respawning,created:meta?.created??last,archived:!!meta?.archived};
   }
   function list(){
     const keys=['main'];

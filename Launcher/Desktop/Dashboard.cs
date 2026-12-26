@@ -409,7 +409,7 @@ internal sealed class Dashboard:Shell {
         playing=true;Update();
         LaunchMessage("Checking the game files and opening H1Z1…");
         try{
-            Files.CheckDependencies();Files.NeedSteam();
+            Files.CheckDependencies();
             if(Files.Running("H1Z1"))throw new IOException("H1Z1 is already open.");
             using var session=new NativeSession(LaunchMessage);
             await session.RunMenu(()=>new GameSession("solo",session).Start());

@@ -11,7 +11,7 @@ namespace Survival;
 internal record Lease(string Id,int Pid,string Mode);
 internal record ServerEvent(long At,string Text);
 internal record HostState(string Id,int Pid,string State,string Phase,int Players,int Clients,int Npcs,int Vehicles,int Guests,long Updated,bool SaveFailed,bool LocalPresent,
-    int InWorld,long Started,long? LastSave,ServerEvent[]? Events,int Errors,int Capacity=8,int WaitSeconds=0);
+    int InWorld,long Started,long? LastSave,ServerEvent[]? Events,int Errors,int Capacity=8,int WaitSeconds=0,long LastEarlyLogout=0);
 internal record MenuRow(string Group,string Id,string Name,string Info,string Verb,int Max,bool Ground) {
     public string Label => Name;
     public string Subtitle => Info;
@@ -38,6 +38,12 @@ internal sealed class LocalTools(string mode,string slot,string server):ITools {
     readonly string dir=Files.State(mode);
     MenuData? menu;
     public string Slot=>slot;
+    internal HostState? Status {
+        get{
+            var state=Files.Read<HostState>(Path.Combine(dir,"status.json"));
+            return state?.Id==server?state:null;
+        }
+    }
     public Roster? Roster {
         get {
             var value=Files.Read<Roster>(Path.Combine(dir,"players.json"));

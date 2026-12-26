@@ -234,6 +234,45 @@
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
+  <!-- Character-select navigation. Keep the white type and amber selection
+       separate from the red action plates used for confirming choices. -->
+  <Style x:Key="PlayChoice" TargetType="Button" BasedOn="{StaticResource MenuButton}">
+    <Setter Property="Height" Value="90"/>
+    <Setter Property="FontSize" Value="35"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Grid>
+        <Border Name="Band" BorderThickness="0,0,0,6" BorderBrush="#30000000">
+          <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+              <GradientStop Offset="0" Color="#12000000"/>
+              <GradientStop Offset=".36" Color="#A8000000"/>
+              <GradientStop Offset="1" Color="#DF000000"/>
+            </LinearGradientBrush>
+          </Border.Background>
+          <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Right" Margin="13,0,44,0">
+            <ContentPresenter.Effect><DropShadowEffect BlurRadius="5" Opacity=".8" ShadowDepth="2" Color="Black"/></ContentPresenter.Effect>
+          </ContentPresenter>
+        </Border>
+        <Path Name="Marker" Visibility="Hidden" HorizontalAlignment="Right" VerticalAlignment="Center"
+              Stroke="#F05016" StrokeThickness="5" Data="M 1,1 L 14,14 L 1,27" Margin="0,0,16,5"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Foreground" Value="#FF6327"/>
+          <Setter TargetName="Marker" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="Band" Property="BorderBrush" Value="#BE3700"/>
+          <Setter TargetName="Band" Property="Background" Value="#E6000000"/>
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+          <Setter Property="Foreground" Value="#FF6327"/>
+          <Setter TargetName="Marker" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="Band" Property="BorderBrush" Value="#BE3700"/>
+        </Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Band" Property="Background" Value="#7A0804"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#777777"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="MenuSmall" TargetType="Button" BasedOn="{StaticResource MenuButton}">
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
       <Border x:Name="Rim" BorderThickness="1" BorderBrush="#262626" Background="{StaticResource MenuSteel}">
@@ -394,14 +433,24 @@
   <DataTemplate x:Key="WorldRow">
     <Grid Margin="14,10,16,10" Height="70">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="119"/><ColumnDefinition Width="*"/><ColumnDefinition Width="224"/>
+        <ColumnDefinition Width="74"/><ColumnDefinition Width="*"/><ColumnDefinition Width="208"/>
       </Grid.ColumnDefinitions>
-      <Border BorderBrush="#664D4D4D" BorderThickness="1" Background="#272727">
-        <Grid Background="{DynamicResource WorldMap}">
-          <Border Background="#64000000"/>
-          <TextBlock FontFamily="Impact" FontSize="32" FontWeight="Normal" Foreground="White" Text="Z1"
-                     VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        </Grid>
+      <Border BorderBrush="#66626060" BorderThickness="1" Background="#101010" ClipToBounds="True">
+        <Image RenderOptions.BitmapScalingMode="HighQuality">
+          <Image.Style>
+            <Style TargetType="Image">
+              <Setter Property="Source" Value="{DynamicResource WorldBadge}"/>
+              <Setter Property="Stretch" Value="UniformToFill"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Head}" Value="1"><Setter Property="Source" Value="{DynamicResource Head1}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Head}" Value="2"><Setter Property="Source" Value="{DynamicResource Head2}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Head}" Value="3"><Setter Property="Source" Value="{DynamicResource Head3}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Head}" Value="5"><Setter Property="Source" Value="{DynamicResource Head5}"/></DataTrigger>
+                <DataTrigger Binding="{Binding Head}" Value="6"><Setter Property="Source" Value="{DynamicResource Head6}"/></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Image.Style>
+        </Image>
       </Border>
       <StackPanel Grid.Column="1" Margin="20,0,5,0" VerticalAlignment="Center">
         <TextBlock Style="{StaticResource MenuValue}" FontSize="24" Text="{Binding Name}" Foreground="White"/>

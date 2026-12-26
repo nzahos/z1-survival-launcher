@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{setTimeout:delay}=require('node:timers/promises');
 const {root,paths,stamp,read,write,alive,acquire,release,checkWorld,validateForStart,snapshot,restore,verifySnapshot}=require('./world.cjs');
-const {node,working,tasks,checkRuntime,checkClient,checkSteam,checkConfig,gamePorts,endpoints,socketCheck}=require('./checks.cjs');
+const {node,working,tasks,checkRuntime,checkClient,checkConfig,gamePorts,endpoints,socketCheck}=require('./checks.cjs');
 const args=process.argv.slice(2);
 const lab=args.includes('--lab'),coop=args.includes('--coop');
 assert(!(lab&&coop),'Select a single world.');
@@ -185,13 +185,13 @@ async function launchClient(owner,slot) {
 }
 async function openGame() {
   checkNoSession();
-  message('Checking the 2016 client and Steam…');
-  checkSteam();checkClient();
+  message('Checking the installed game files…');
+  checkClient();
   const session=await start();
   try {
     const status=coop?readStatus(session.owner):await empty(session.owner);
     if(status.state!=='ready')throw Error('Server is no longer ready.');
-    checkNoSession();checkSteam();
+    checkNoSession();
     const began=Date.now();
     message('Opening Just Survive…');
     const {game,result}=await launchClient(session.owner,'host');
@@ -219,7 +219,7 @@ async function play() {
         loaded=true;
         message('Connected to the Z1 survival world.','connected');
       } else if(!loaded&&!warned&&Date.now()-details.began>90000&&!s.joined&&s.phase==='ready on loopback') {
-        warned=true;message('No client login yet. Check Steam and the game window.','attention');
+        warned=true;message('No client login yet. Check the H1Z1 window.','attention');
       }
       if(command==='pair'&&!startedPair&&players.some(v=>v.slot==='host'&&v.ready)) {
         startedPair=true;
@@ -292,7 +292,7 @@ async function run() {
     }
     case 'list':return JSON.stringify(fs.readdirSync(p.backups).filter(n=>/^\d{4}-.*Z-[a-f\d]{8}-(manual|startup|shutdown|before-restore|recovery)$/.test(n)).sort().reverse());
     case 'preflight':checkRuntime();checkConfig(p);return 'Portable server verified.';
-    case 'check':checkRuntime();checkConfig(p);checkClient();checkSteam();return 'The historical client, server, configuration and Steam checks passed.';
+    case 'check':checkRuntime();checkConfig(p);checkClient();return 'The installed client, server and configuration checks passed.';
     case 'on-demand':return exclusive(async()=>{
       assert(!lab&&!coop);
       const result=await start();

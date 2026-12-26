@@ -42,14 +42,15 @@ internal abstract class GamePage : UserControl {
     internal virtual void LayoutForGame(MenuFrame frame,double sx,double sy){
         if(Passive)return;
         bool native=this is ClientMenu;
-        layer.Background=this is PlayMenu or MultiplayerMenu or SoloMenu or WorldLoading or WorldEditor or SoloReady or SoloBackups?Brushes.Transparent:
+        layer.Background=this is OpeningLogos or PlayMenu or MultiplayerMenu or SoloMenu or WorldLoading or WorldEditor or SoloReady or SoloBackups?Brushes.Transparent:
             Paint(native?"#82000000":"#88000000");
         double fit=Math.Min((frame.Width-24d)/DesignW,(frame.Height-24d)/DesignH);
-        double scale=Math.Min(Math.Max(native ? .90 : .87,frame.StageScale),Math.Max(.1,fit));
+        double preferred=native&&DesignW>=1000?frame.StageScale*1.17:frame.StageScale;
+        double scale=Math.Min(Math.Max(native ? .90 : .87,preferred),Math.Max(.1,fit));
         viewport.Width=DesignW*scale/sx;viewport.Height=DesignH*scale/sy;
         viewport.Margin=new Thickness(0);
     }
-    protected void Underlay(UIElement item)=>layer.Children.Insert(0,item);
+    protected void Underlay(UIElement item)=>layer.Children.Insert(layer.Children.Count-1,item);
     protected void ShowPage(bool on)=>viewport.Visibility=on?Visibility.Visible:Visibility.Hidden;
     protected void Fill(FrameworkElement page){
         page.Width=DesignW;page.Height=DesignH;
@@ -255,15 +256,17 @@ internal sealed class PlayFlow(WorldService worlds,Func<MultiplayerMenu.Row,Task
     internal bool AtHome{get;private set;}=true;
     bool? openBrowser;
     SavedWorld? confirmation;
+    string? server;
+    string population="";
     // The original Join button can finish a solo entry as well as a
     // multiplayer one. Keep the chosen slot through that last request.
     internal WorldLoading Loading(string? pending,string survivor){
         if(pending!=null)return new(pending,survivor);
         if(confirmation!=null)return new(confirmation.Name,confirmation.Survivor);
-        return new("JOINING GAME","",multiplayer:true);
+        return new(server??"JOINING GAME","",multiplayer:true);
     }
     internal GamePage Next(){
-        if(!AtHome)return confirmation!=null?new SoloReady(confirmation,()=>ShowHome(null)):new MenuNavigation(ChooseBrowser,home:()=>ShowHome(null));
+        if(!AtHome)return confirmation!=null?new SoloReady(confirmation,()=>ShowHome(null)):new MenuNavigation(ChooseBrowser,home:()=>ShowHome(null),server:server,population:population);
         PlayMenu? page=null;
         page=new PlayMenu(()=>Solo(page!),()=>Servers(page!,false),quit:quit);
         page.Closing+=(_,_)=>AtHome=false;
@@ -276,7 +279,7 @@ internal sealed class PlayFlow(WorldService worlds,Func<MultiplayerMenu.Row,Task
     }
     internal event Action? Navigate;
     void ShowHome(bool? add){
-        AtHome=true;openBrowser=add;confirmation=null;
+        AtHome=true;openBrowser=add;confirmation=null;server=null;population="";
         Navigate?.Invoke();
     }
     void ChooseBrowser(bool add)=>ShowHome(add);
@@ -293,7 +296,12 @@ internal sealed class PlayFlow(WorldService worlds,Func<MultiplayerMenu.Row,Task
     void Servers(PlayMenu page,bool add){
         if(page.Ended||page.Host?.Current!=page)return;
         bool chosen=false;
-        var list=new MultiplayerMenu(add,page.Art,async row=>{await select(row);chosen=true;});
+        var list=new MultiplayerMenu(add,page.Art,async row=>{
+            await select(row);
+            if(page.Ended)return;
+            server=row.Name;population=row.Count;
+            chosen=true;
+        });
         list.Closed+=(_,_)=>{
             if(page.Ended)return;
             if(chosen)page.Close();

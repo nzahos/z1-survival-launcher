@@ -14,12 +14,12 @@ const bind=process.argv.find(s=>s.startsWith('--bind='))?.slice(7);
 const publicIp=require('./private.cjs').advertisedAddress(process.argv.slice(2));
 let bridge,debug;
 const events=[],preparing=new WeakSet(),entered=new WeakSet();
-let lease,login,zone,drain,watchdog,state='starting',lastSave=null,phase='server startup',errors=0,joined=0,loaded=0,exited=0;
+let lease,login,zone,drain,watchdog,state='starting',lastSave=null,phase='server startup',errors=0,joined=0,loaded=0,exited=0,lastEarlyLogout=0;
 const counts=bag=>Object.keys(bag||{}).length;
 const dashboard=liveFile(p.status);
 function report() {
   if(!lease)return;
-  const v={id:lease.id,pid:process.pid,worldKey:p.key,state,phase,updated:Date.now(),started:Date.parse(lease.created),lastSave,errors,trial:p.trial,coop:p.coop,parallelSolo,capacity:p.coop?p.capacity??8:p.lab?2:1,guests:bridge?.active||0,waitSeconds:bridge?.waitSeconds||0,joined,loaded,exited};
+  const v={id:lease.id,pid:process.pid,worldKey:p.key,state,phase,updated:Date.now(),started:Date.parse(lease.created),lastSave,errors,trial:p.trial,coop:p.coop,parallelSolo,capacity:p.coop?p.capacity??8:p.lab?2:1,guests:bridge?.active||0,waitSeconds:bridge?.waitSeconds||0,joined,loaded,exited,lastEarlyLogout};
   if(zone?._ready)Object.assign(v,{clients:counts(zone._clients),players:counts(zone._characters),inWorld:zone.totalInWorld?.()||0,npcs:counts(zone._npcs),
     localPresent:Object.values(zone._clients).some(c=>c.loginSessionId==='host'),
     vehicles:counts(zone._vehicles),loot:counts(zone._spawnedItems),props:counts(zone._lootableProps),ai:zone.aiEnabled,
@@ -141,6 +141,16 @@ async function main() {
   await zone.start();
   const readyHandler=zone._packetHandlers.ClientIsReady.bind(zone._packetHandlers);
   zone._packetHandlers.ClientIsReady=(...args)=>{notice('Client ready for world data');return readyHandler(...args);};
+  const logoutHandler=zone._packetHandlers.ClientLogout.bind(zone._packetHandlers);
+  zone._packetHandlers.ClientLogout=(server,client,packet)=>{
+    // Observe the request separately from a transport loss or an ordinary
+    // exit. Always leave the original client's logout handling in charge.
+    if(client?.character&&!zone.survivalTime.entered(client)){
+      if(!p.coop||client.loginSessionId==='host')lastEarlyLogout=Date.now();
+      notice('Client requested logout before entering the world');
+    }
+    return logoutHandler(server,client,packet);
+  };
   require('./players.cjs').installPlayers(zone,login,p);
   debug=require('./debug.cjs').tools(zone,p,lease.id);
   if(p.coop) {

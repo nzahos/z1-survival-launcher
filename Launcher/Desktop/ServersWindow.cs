@@ -139,7 +139,18 @@ internal sealed class MultiplayerMenu:ClientMenu {
         public Brush Color{get;private set;}=Ash;
         public ServerInfo? Info{get;private set;}
         public event PropertyChangedEventHandler? PropertyChanged;
+        long allowAt;
         public void Show(ServerInfo? info,string? reason=null){
+            allowAt=info is {WaitSeconds:>0}?Environment.TickCount64+1000L*info.WaitSeconds:0;
+            Update(info,reason);
+        }
+        internal bool Countdown(long now){
+            if(Info is not {WaitSeconds:>0} value)return false;
+            int remaining=(int)Math.Clamp((allowAt-now+999)/1000,0,value.WaitSeconds);
+            if(remaining==value.WaitSeconds)return false;
+            Update(value with {WaitSeconds=remaining},null);return true;
+        }
+        void Update(ServerInfo? info,string? reason){
             Info=info;
             Status=info==null?reason??"Offline":info.Banned?"Banned":info.Available==0?"Full":info.Taken?"In use":
                 info.WaitSeconds>0?$"Wait {info.WaitSeconds}s":"Online";
@@ -147,7 +158,7 @@ internal sealed class MultiplayerMenu:ClientMenu {
             PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(null));
         }
     }
-    static Row? ThisHost(){
+    internal static Row? ThisHost(){
         var state=Files.State("coop");
         var owner=Files.Read<Lease>(Path.Combine(state,"owner.json"));
         if(owner?.Mode!="server")return null;
@@ -171,6 +182,8 @@ internal sealed class MultiplayerMenu:ClientMenu {
     readonly Grid table=new(){Background=Paint("#111111"),Height=536,ClipToBounds=true};
     readonly ContentControl commands=new(){HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalContentAlignment=VerticalAlignment.Stretch};
     readonly Border footer;
+    readonly ContentControl details=new(){HorizontalContentAlignment=HorizontalAlignment.Stretch};
+    (Row? Row,ServerInfo? Info,string? Status)? lastDetails;
     GamePage? fields;
     internal GamePage? FieldsInUse=>fields;
     readonly ObservableCollection<Row> rows=[];
@@ -188,7 +201,7 @@ internal sealed class MultiplayerMenu:ClientMenu {
     bool descending;
     string? noticeFor;
     Row? Selected=>list.SelectedItem as Row;
-    public MultiplayerMenu(bool addNow=false,MenuArt? art=null,Func<Row,Task>? select=null,Func<Row?>? readLocal=null,Func<List<Bookmark>>? saved=null):base(818,738,art) {
+    public MultiplayerMenu(bool addNow=false,MenuArt? art=null,Func<Row,Task>? select=null,Func<Row?>? readLocal=null,Func<List<Bookmark>>? saved=null):base(1126,738,art) {
         selectServer=select;local=readLocal??ThisHost;savedServers=saved??Book.Local.List;
         GameBackground();
         add=CommandButton("ADD SERVER",()=>Edit(null),"MenuAction");
@@ -242,12 +255,21 @@ internal sealed class MultiplayerMenu:ClientMenu {
         home.Width=158;home.Height=32;home.FontSize=15;
         var title=Caption("MULTIPLAYER",37);
         var heading=Pair(title,home);heading.Height=78;
-        Page(Stack(heading,board));
+        Page(Rail(Stack(heading,board),details));
         PreviewKeyDown+=(_,e)=>{
             if(e.Key==Key.Escape){e.Handled=true;Back();}
         };
         Closing+=(_,e)=>{if(busy){e.Cancel=true;waiting?.Cancel();}};
-        timer=Clock(12000,()=>{if(IsVisible&&!busy&&!dialogOpen&&fields==null)_=Refresh(true);});
+        // Keep a two-second admission delay from looking like a twelve-
+        // second freeze. Count locally, then let the host verify admission.
+        long nextRefresh=Environment.TickCount64+12000;
+        timer=Clock(500,()=>{
+            if(!IsVisible||busy||dialogOpen||fields!=null)return;
+            long now=Environment.TickCount64;bool changed=false;
+            foreach(var row in rows)changed|=row.Countdown(now);
+            if(changed)Controls();
+            if(now>=nextRefresh){nextRefresh=now+12000;_=Refresh(true);}
+        });
         Closed+=(_,_)=>{closed=true;fields?.DismissTree();lifetime.Cancel();timer.Stop();};
         Loaded+=async (_,_)=>{
             Load();
@@ -305,9 +327,60 @@ internal sealed class MultiplayerMenu:ClientMenu {
         noticeFor=Selected?.Data.Address??"";
         Note(message,text,error);
     }
+    void Details(){
+        var row=Selected;
+        var info=row?.Info;
+        var state=(row,info,row?.Status);
+        if(lastDetails==state)return;
+        lastDetails=state;
+        var scene=new Grid{Height=175,ClipToBounds=true,Background=Paint("#191817")};
+        if((Art.BrightForest??Art.Forest) is {} view){
+            scene.Background=new ImageBrush(view){Stretch=Stretch.UniformToFill,AlignmentX=AlignmentX.Right};
+        }
+        if(row!=null){
+            var status=Caption(row.Status,18);
+            var band=new StackPanel{Orientation=Orientation.Horizontal};
+            var person=info==null||info.Banned?Art.GrayMan:Art.GreenMan;
+            if(person!=null)band.Children.Add(new Image{Source=person,Width=28,Height=28,Margin=new(0,0,4,0)});
+            band.Children.Add(status);
+            scene.Children.Add(new Border{Child=band,VerticalAlignment=VerticalAlignment.Bottom,Background=Paint("#BA000000"),
+                Padding=new(10,5,16,5),HorizontalAlignment=HorizontalAlignment.Left});
+        }
+        var body=new StackPanel{Margin=new(16,16,16,15)};
+        var title=Caption(row?.Name??"Play with friends",23);
+        title.TextWrapping=TextWrapping.Wrap;title.MaxHeight=57;
+        title.LineHeight=28;title.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;
+        body.Children.Add(title);
+        if(row!=null)body.Children.Add(Gap(Caption(row.Address,16,true,Ash),5));
+        body.Children.Add(new Border{Height=15});
+        if(row==null||info==null){
+            var advice=Caption(row==null?"Choose Add Server and paste the address from your host.":
+                row.Status=="Checking…"?"Checking this server…":
+                row.Status=="Identity changed"?"Check the address with your host before reconnecting.":
+                row.Status=="Wrong version"?"Check that everyone has the same game version.":
+                row.Local?"Wait for your server to finish starting or saving.":"Make sure your host is online, then choose Refresh.",17,true,Ash);
+            advice.TextWrapping=TextWrapping.Wrap;
+            body.Children.Add(advice);
+        }else{
+            body.Children.Add(DetailLine("Map","Z1"));
+            body.Children.Add(DetailLine("Players",info.Capacity==0?info.Total+" online":info.Total+" of "+info.Capacity,164));
+            body.Children.Add(DetailLine("Access",info.Banned?"Banned":info.Password?
+                (info.Paired&&!row.Local?"Unlocked":"Password"):"Open"));
+            if(!row.Local&&info.Paired&&!info.Banned){
+                string name=info.Avatar?.Name??"";
+                if(name.Length is >0 and <=20&&!name.Any(char.IsControl))
+                    body.Children.Add(DetailLine("Survivor",name,168));
+                else if(info.Avatar==null)body.Children.Add(DetailLine("Survivor","Create new"));
+            }
+        }
+        details.Content=Section("SERVER DETAILS",Stack(scene,body));
+    }
     void Controls(){
         bool chosen=Selected!=null;
+        Details();
         if(fields!=null)return;
+        add.Style=(Style)FindResource(chosen?"MenuSmall":"MenuAction");
+        add.Height=chosen?31:37;add.FontSize=chosen?14:18;
         edit.IsEnabled=copy.IsEnabled=remove.IsEnabled=Selected is {Local:false}&&!busy;
         list.IsEnabled=add.IsEnabled=!busy;
         foreach(var button in headings)button.IsEnabled=!busy;
@@ -430,7 +503,7 @@ internal sealed class MultiplayerMenu:ClientMenu {
     async Task OpenSelected(bool savedNow=false){
         if(busy||closed)return;
         if(Selected is not Row row){Close();return;}
-        if(fields!=null||row.Info is {Available:0} or {Taken:true} or {WaitSeconds:>0})return;
+        if(fields!=null||row.Info is {Banned:true} or {Available:0} or {Taken:true} or {WaitSeconds:>0})return;
         bool returnToMenu=false;
         busy=true;scan?.Cancel();Controls();
         using var session=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -447,6 +520,7 @@ internal sealed class MultiplayerMenu:ClientMenu {
             row.Show(info);
             if(info.Banned)throw new IOException("The host has banned this login.");
             if(info.Taken)throw new IOException("Your survivor is already in the game.");
+            if(info.WaitSeconds>0)throw new IOException("The host is loading another player. Wait for the countdown to finish.");
             if(info.Available==0)throw new IOException("Server full. Try again when someone leaves.");
             if(!info.Paired){
                 async Task Grant(string? value,CancellationToken ct){
@@ -470,9 +544,9 @@ internal sealed class MultiplayerMenu:ClientMenu {
             await SelectServer(selected,session.Token);
             returnToMenu=true;
         }catch(OperationCanceledException){
-            if(!closed)Tell(session.IsCancellationRequested?"Cancelled.":"Server saved. Check the host address and TCP 31117.",!session.IsCancellationRequested);
+            if(!closed)Tell(session.IsCancellationRequested?"Cancelled.":"Check the host address and TCP 31117.",!session.IsCancellationRequested);
         }catch(AuthenticationException){if(!closed)Tell("Server identity changed. Check the address with the host.",true);}
-        catch(Exception e){if(!closed)Tell(e is IOException?e.Message:"Server saved. It appears to be offline. Try Refresh after the host starts.",true);}
+        catch(Exception e){if(!closed)Tell(e is IOException?e.Message:"Server offline. Try Refresh after the host starts.",true);}
         finally{
             waiting=null;busy=false;
             // A user cancellation during a network operation must not

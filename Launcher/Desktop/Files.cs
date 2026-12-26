@@ -13,11 +13,14 @@ using Microsoft.Win32;
 
 namespace Survival;
 
-internal sealed record SavedWorld(string Key,string Name,string Survivor,int Head,long Last,long Created,bool Archived,string? Problem=null) {
+internal sealed record SavedWorld(string Key,string Name,string Survivor,int Head,long Last,long Created,bool Archived,string? Problem=null,
+    long Minutes=0,long Zombies=0,long Wildlife=0,bool Respawning=false) {
     DateTime? Played=>Last is >0 and <253402214400000?DateTimeOffset.FromUnixTimeMilliseconds(Last).LocalDateTime:null;
     public string Day=>Played is not DateTime d?"":d.Date==DateTime.Today?"Today":d.Date==DateTime.Today.AddDays(-1)?"Yesterday":d.ToString("MMM d, yyyy");
     public string Time=>Played?.ToShortTimeString()??"";
-    public string Description=>Problem??(Survivor.Length==0?"New world   /   Create a survivor":"Survivor     "+Survivor);
+    public string Duration=>Minutes<60?Minutes+" min":(Minutes/60)+" hr "+(Minutes%60)+" min";
+    public string Description=>Problem??(Survivor.Length==0?"New world   /   Create a survivor":
+        Survivor+"    /    "+(Respawning?"Ready to respawn":Duration));
     public string Spoken=>string.Join(", ",Name,Description,Day,Time);
     public string Color=>Problem==null?"#D7D2CE":"#FF8B80";
 }
@@ -85,9 +88,6 @@ internal static class Files {
             }
         }finally{foreach(var app in steam)app.Dispose();}
         return false;
-    }
-    internal static void NeedSteam(){
-        if(!SteamRunning())throw new Exception("Open Steam and sign in to the account that owns Just Survive. Then choose Launch Game again.");
     }
     internal static string? MissingDirectX()=>new[]{"d3dcompiler_43.dll","XAudio2_7.dll","xinput1_3.dll"}
         .FirstOrDefault(f=>!File.Exists(Path.Combine(Environment.SystemDirectory,f)));

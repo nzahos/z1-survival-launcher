@@ -87,7 +87,7 @@ internal sealed class InstallWindow:Shell {
         action.Content=!action.IsEnabled?"Waiting for Steam":retry?"Retry":ServerOnly?"Install server":add?"Add game files":"Install H1Z1";
         if(!action.IsEnabled)Note(status,"Open Steam and sign in with the account that owns Just Survive. Setup will detect Steam automatically.",true);
         else if(!ServerOnly&&Files.MissingDirectX()!=null)Note(status,"This PC needs legacy DirectX. Microsoft’s installer will open during setup. Approve it to continue.");
-        else Note(status,ServerOnly?"Ready to install the server.":"Steam is open. Keep it signed in to your Just Survive account when you play.");
+        else Note(status,ServerOnly?"Ready to install the server.":"Steam is open. Keep it signed in during installation.");
     }
     void Choose(bool target){
         var select=new OpenFolderDialog{Title=target?"Choose where to install H1Z1":"Choose the original December 2016 folder"};
@@ -152,7 +152,7 @@ internal sealed class InstallWindow:Shell {
                 action.Content=add?"Return to launcher":"Open H1Z1 Launcher";
                 description.Text=ServerOnly?"Server installed. Open the launcher and choose Host Server to start your world.":
                     "Installation verified. Choose Launch Game to pick Single Player or Multiplayer in H1Z1.";
-                requirement.Text=ServerOnly?"You can host without Steam.":"Keep Steam open and signed in while playing.";
+                requirement.Text=ServerOnly?"You can host without Steam.":"Use Launch Game to open the H1Z1 main menu.";
                 Note(status,problem??"Installation complete.",problem!=null);
             }else{
                 retry=true;options.Visibility=Visibility.Visible;Refresh(Files.SteamRunning());

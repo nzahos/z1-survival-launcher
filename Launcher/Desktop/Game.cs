@@ -13,7 +13,7 @@ internal sealed class GameSession {
     readonly string mode;
     readonly ITools link;
     readonly GameBadge badge=new();
-    bool iconVerified;
+    bool iconVerified,openingShown;
     readonly string logfile;
     SettingsCopy? before;
     Process? game;
@@ -41,15 +41,13 @@ internal sealed class GameSession {
             Arguments="sessionid={\"sessionId\":\"0\",\"gameVersion\":2} server=127.0.0.1:"+(useMenu?"1125":"1115"),
             UseShellExecute=false,WindowStyle=ProcessWindowStyle.Normal
         };
-        // The owning product's real ID only. Limit the context to this child.
-        // Steam still runs normally and determines ownership. Do not launch
-        // a Steam URL or ask Steam to install the retired public branch.
-        spec.Environment["SteamAppId"]="295110";
-        spec.Environment["SteamGameId"]="295110";
+        // Setup owns platform sign-in. Launch the verified game directly,
+        // inherit the normal Windows environment and let the original client
+        // manage any platform requirements of its own.
         return spec;
     }
     public Task<int> Start() {
-        Files.NeedSteam();Files.CheckDependencies();
+        Files.CheckDependencies();
         if(Files.Running("H1Z1")&&!(mode=="lab"&&link.Slot=="second"))throw new Exception("Close the other game before launching.");
         Depot.CheckClient(Files.Work);
         // Acquire the local menu sheet before the client opens its packs.
@@ -74,7 +72,7 @@ internal sealed class GameSession {
             }
             game=Process.Start(spec)??throw new Exception("Windows did not start the game.");
         }catch{source.Dispose();RestoreDisplay();throw;}
-        Log("Process "+game.Id+" started. Just Survive 295110, matching child app and game IDs, "+(link is NativeSession?"native menu.":"lab or direct server."));
+        Log("Process "+game.Id+" started. Just Survive 295110, direct launch, "+(link is NativeSession?"native menu.":"lab or direct server."));
         try{Files.Write(Path.Combine(Files.State(mode),"game-"+link.Slot+".json"),new {pid=game.Id,monitor=Environment.ProcessId,began=Files.Now});}catch(Exception ex){Log(ex.Message);}
         timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(130)};
         timer.Tick+=(_,_)=>Tick();timer.Start();
@@ -130,6 +128,8 @@ internal sealed class GameSession {
                 }catch(Exception e) when(e is IOException or InvalidDataException or ArgumentException){
                     if(!iconVerified){Log("Game icon unavailable: "+e.Message);iconVerified=true;}
                 }
+                if(surface?.Current is MenuNavigation dock&&link is NativeSession {AtMenu:true} chosen&&chosen.Population() is string count)
+                    dock.Population(count);
                 nextCheck=Files.Now+700;
                 if(!captionVerified&&game.MainWindowTitle=="H1Z1"){Log("Window title verified.");captionVerified=true;}
             }
@@ -141,6 +141,7 @@ internal sealed class GameSession {
             bool menu=session?.AtMenu==true||opening;
             bool startPage=opening||session?.PendingWorld!=null;
             if(surface?.Root is AdminTools tools)tools.RefreshAccess();
+            if(surface?.Current is OpeningLogos logos)logos.SetActive(active);
             if(surface!=null&&(surface.Closed||surface.ParentHandle!=parent||menu!=(surface.Root is ClientMenu)))Drop();
             if(surface!=null&&menu&&(surface.Current is WorldLoading)!=startPage&&
                (opening||surface.Root is WorldLoading||startPage))Drop();
@@ -151,6 +152,14 @@ internal sealed class GameSession {
                 GamePage page=startPage?flow.Loading(session!.PendingWorld,session.PendingSurvivor):flow.Next();
                 surface=new GameSurface(parent,frame,page);
                 flow.Opening(surface);
+                if(!openingShown&&page is PlayMenu home&&surface.Current==home){
+                    openingShown=true;
+                    if(home.Art.Logo!=null){
+                        var intro=new OpeningLogos(home.Art);
+                        intro.Closed+=(_,_)=>Log("Opening logos finished.");
+                        surface.Push(intro);Log("Opening logos visible. Left-click to skip.");
+                    }
+                }
                 Log((page switch{PlayMenu=>"Play menu",WorldLoading=>"Loading screen",SoloReady=>"Solo confirmation",_=>"Survivor navigation"})+" embedded. "+frame.Width+"x"+frame.Height+".");
             }
             if(opening&&surface?.Current is WorldLoading wait)wait.Step(session!.ServerStage);
